@@ -14,7 +14,7 @@
         <div class="brand-badge">🥁 太鼓節奏實驗室</div>
         <h1>一齊打鼓學數拍，挑戰不同節奏型態！</h1>
         <p class="menu-subtitle">
-          配合「動態樂譜」同「滾動太鼓軌道」，在 <strong>4/4 拍</strong> 中敲出準確節奏，由基礎逐步挑戰 16 個關卡！
+          每一關都有兩部分：先玩<strong>動畫關</strong>跟住滾動音符，再玩<strong>樂譜關</strong>只看五線譜。最後目標係睇住樂譜都打得到！
         </p>
 
         <div class="guide-strip">
@@ -28,7 +28,7 @@
           </div>
           <div class="guide-pill">
             <span class="dot dot-half"></span>
-            <span><strong>粉紅長拍</strong> = 二分音符 (<code>1 - 2</code> 等一拍)</span>
+            <span><strong>粉紅長拍</strong> = 二分音符，要<strong>按住</strong>足兩拍先計分</span>
           </div>
           <div class="guide-pill">
             <span class="dot dot-rest"></span>
@@ -89,11 +89,11 @@
           <button id="tempo-reset-btn" class="btn-mini" type="button" title="重設為關卡預設速度">重設</button>
         </div>
 
-        <div class="view-mode-group" role="group" aria-label="畫面顯示模式">
-          <span class="view-mode-label">顯示：</span>
-          <button class="view-mode-btn active" type="button" data-mode="both">雙畫面同步</button>
-          <button class="view-mode-btn" type="button" data-mode="track">只看滾動軌道</button>
-          <button class="view-mode-btn" type="button" data-mode="score">只看五線樂譜</button>
+        <div class="round-group" id="round-group" aria-label="關卡階段">
+          <span class="round-label">階段</span>
+          <span id="round-step-anim" class="round-step active">1 動畫關</span>
+          <span class="round-arrow" aria-hidden="true">→</span>
+          <span id="round-step-score" class="round-step">2 樂譜關</span>
         </div>
 
         <div class="toggle-group">
@@ -112,7 +112,9 @@
         </div>
       </div>
 
-      <div id="stage-stack" class="stage-stack mode-both">
+      <p id="round-hint" class="round-hint">動畫關：跟住滾動音符打，先記熟呢段節奏。</p>
+
+      <div id="stage-stack" class="stage-stack mode-track">
         <div id="stage-wrap" class="stage-canvas-wrap">
           <canvas id="stage-canvas"></canvas>
         </div>
@@ -142,7 +144,7 @@
       <div class="modal-card">
         <div class="results-header">
           <div id="results-stars" class="results-stars">★ ★ ★</div>
-          <h2 id="results-title">練習完成！</h2>
+          <h2 id="results-title">動畫關完成！</h2>
           <p id="results-subtitle" class="results-subtitle">第 1 關：穩定節拍</p>
         </div>
 
@@ -165,7 +167,9 @@
         <p id="results-coach" class="coach-tip"></p>
 
         <div class="results-actions">
+          <button id="res-score-round-btn" class="btn btn-primary hidden" type="button">開始樂譜關 →</button>
           <button id="res-replay-btn" class="btn btn-secondary" type="button">↺ 再玩一次</button>
+          <button id="res-anim-round-btn" class="btn btn-secondary hidden" type="button">再玩動畫關</button>
           <button id="res-next-btn" class="btn btn-primary" type="button">下一關 →</button>
           <button id="res-menu-btn" class="btn btn-ghost-dark" type="button">所有關卡</button>
         </div>

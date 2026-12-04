@@ -19,7 +19,6 @@
   }
 
   const STORAGE_KEY = 'taiko_rhythm_lab_progress_v1';
-  const VIEW_MODE_KEY = 'taiko_rhythm_lab_view_mode_v1';
   const { LESSONS, compileLesson } = window.TaikoLessons;
   const { BeatClock, RhythmJudge } = window.TaikoRhythmEngine;
 
@@ -43,7 +42,9 @@
   const toggleCounts = document.getElementById('toggle-counts');
   const toggleBacking = document.getElementById('toggle-backing');
   const stageStack = document.getElementById('stage-stack');
-  const viewModeBtns = Array.from(document.querySelectorAll('.view-mode-btn'));
+  const roundStepAnim = document.getElementById('round-step-anim');
+  const roundStepScore = document.getElementById('round-step-score');
+  const roundHint = document.getElementById('round-hint');
 
   const gameLessonBadge = document.getElementById('game-lesson-badge');
   const gameLessonTitle = document.getElementById('game-lesson-title');
@@ -57,6 +58,7 @@
   const padRight = document.getElementById('pad-right');
 
   const resultsModal = document.getElementById('results-modal');
+  const resultsTitle = document.getElementById('results-title');
   const resultsStars = document.getElementById('results-stars');
   const resultsSubtitle = document.getElementById('results-subtitle');
   const resultsRank = document.getElementById('results-rank');
@@ -69,6 +71,8 @@
   const resExtra = document.getElementById('res-extra');
   const resultsCoach = document.getElementById('results-coach');
   const resReplayBtn = document.getElementById('res-replay-btn');
+  const resScoreRoundBtn = document.getElementById('res-score-round-btn');
+  const resAnimRoundBtn = document.getElementById('res-anim-round-btn');
   const resNextBtn = document.getElementById('res-next-btn');
   const resMenuBtn = document.getElementById('res-menu-btn');
 
@@ -85,37 +89,29 @@
 
   let bpm = currentLesson.defaultBpm;
   let showCounts = true;
-  let viewMode = loadViewMode(); // 'both' | 'track' | 'score'
+  let round = 'animation'; // 'animation' follows the scrolling notes, then 'score' is staff only
   let isPlaying = false;
   let isFinished = false;
   let rafId = null;
   let lastFrameMs = 0;
   let currentBeat = -4;
+  let heldHands = { left: false, right: false };
 
-  function loadViewMode() {
-    try {
-      const m = localStorage.getItem(VIEW_MODE_KEY);
-      if (m === 'both' || m === 'track' || m === 'score') return m;
-    } catch (_) {
-      // Ignore
-    }
-    return 'both';
+  function viewModeForRound() {
+    return round === 'score' ? 'score' : 'track';
   }
 
-  function applyViewMode(mode) {
-    viewMode = mode;
+  function applyRound() {
+    const mode = viewModeForRound();
     stageStack.classList.remove('mode-both', 'mode-track', 'mode-score');
     stageStack.classList.add(`mode-${mode}`);
-    for (const btn of viewModeBtns) {
-      const active = btn.dataset.mode === mode;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    }
-    try {
-      localStorage.setItem(VIEW_MODE_KEY, mode);
-    } catch (_) {
-      // Ignore
-    }
+    roundStepAnim.classList.toggle('active', round === 'animation');
+    roundStepAnim.classList.toggle('done', round === 'score');
+    roundStepScore.classList.toggle('active', round === 'score');
+    roundHint.textContent =
+      round === 'animation'
+        ? '動畫關：跟住滾動音符打，先記熟呢段節奏。'
+        : '樂譜關：今次只看五線譜。長音要按住，行完先計分。';
     if (!gameView.classList.contains('hidden')) {
       resizeCanvases();
     }
@@ -130,18 +126,51 @@
     }
   }
 
-  function saveLessonResult(lessonId, summary) {
-    const prev = progress[lessonId] || { stars: 0, bestAccuracy: 0, bestScore: 0 };
-    progress[lessonId] = {
-      stars: Math.max(prev.stars, summary.stars),
-      bestAccuracy: Math.max(prev.bestAccuracy, summary.accuracy),
-      bestScore: Math.max(prev.bestScore, summary.score),
-    };
+  function menuStats(saved) {
+    const animStars = saved?.animStars || 0;
+    if (saved && Number.isFinite(saved.scoreStars)) {
+      return { animStars, scoreStars: saved.scoreStars, scoreAccuracy: saved.scoreAccuracy || 0, playedScore: true };
+    }
+    if (saved && (saved.stars || saved.bestAccuracy || saved.bestScore)) {
+      return {
+        animStars,
+        scoreStars: saved.stars || 0,
+        scoreAccuracy: saved.bestAccuracy || 0,
+        playedScore: true,
+      };
+    }
+    return { animStars, scoreStars: 0, scoreAccuracy: null, playedScore: false };
+  }
+
+  function saveRoundResult(lessonId, which, summary) {
+    const prev = progress[lessonId] && typeof progress[lessonId] === 'object' ? { ...progress[lessonId] } : {};
+    if (which === 'animation') {
+      prev.animStars = Math.max(prev.animStars || 0, summary.stars);
+      prev.animAccuracy = Math.max(prev.animAccuracy || 0, summary.accuracy);
+      prev.animScore = Math.max(prev.animScore || 0, summary.score);
+    } else {
+      const prevStars = Number.isFinite(prev.scoreStars) ? prev.scoreStars : prev.stars || 0;
+      const prevAccuracy = Number.isFinite(prev.scoreAccuracy) ? prev.scoreAccuracy : prev.bestAccuracy || 0;
+      const prevScore = Number.isFinite(prev.scoreScore) ? prev.scoreScore : prev.bestScore || 0;
+      prev.scoreStars = Math.max(prevStars, summary.stars);
+      prev.scoreAccuracy = Math.max(prevAccuracy, summary.accuracy);
+      prev.scoreScore = Math.max(prevScore, summary.score);
+      prev.stars = prev.scoreStars;
+      prev.bestAccuracy = prev.scoreAccuracy;
+      prev.bestScore = prev.scoreScore;
+    }
+    progress[lessonId] = prev;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
     } catch (_) {
       // Ignore storage quota errors
     }
+  }
+
+  function starHtml(stars) {
+    return [1, 2, 3]
+      .map((n) => (n <= stars ? '★' : '<span class="star-dim">★</span>'))
+      .join('');
   }
 
   function indexNotes(notes) {
@@ -154,10 +183,7 @@
     lessonGrid.innerHTML = '';
     for (const lesson of LESSONS) {
       const saved = progress[lesson.id];
-      const stars = saved ? saved.stars : 0;
-      const starHtml = [1, 2, 3]
-        .map((n) => (n <= stars ? '★' : '<span class="star-dim">★</span>'))
-        .join('');
+      const stats = menuStats(saved);
 
       const card = document.createElement('button');
       card.type = 'button';
@@ -166,13 +192,14 @@
       card.innerHTML = `
         <div class="card-top">
           <span class="card-number">第 ${lesson.number} 關</span>
-          <span class="card-stars" aria-label="獲得 ${stars} / 3 粒星">${starHtml}</span>
+          <span class="card-stars" aria-label="樂譜關獲得 ${stats.scoreStars} / 3 粒星">${starHtml(stats.scoreStars)}</span>
         </div>
         <h3>${lesson.title}</h3>
         <p>${lesson.subtitle}</p>
         <div class="card-footer">
           <span class="card-badge">${lesson.badge}</span>
-          <span>${saved ? `最佳：${saved.bestAccuracy}%` : `${lesson.defaultBpm} BPM`}</span>
+          <span class="mini-stars" aria-label="動畫關 ${stats.animStars} / 3 粒星">動畫 ${starHtml(stats.animStars)}</span>
+          <span>${stats.playedScore ? `樂譜 ${stats.scoreAccuracy}%` : `${lesson.defaultBpm} BPM`}</span>
         </div>
       `;
       card.addEventListener('click', () => openLesson(lesson));
@@ -203,7 +230,8 @@
     gameView.setAttribute('aria-hidden', 'false');
     resultsModal.classList.add('hidden');
 
-    applyViewMode(viewMode);
+    round = 'animation';
+    applyRound();
   }
 
   function resetExerciseState() {
@@ -213,6 +241,8 @@
     currentBeat = -4;
     isPlaying = false;
     isFinished = false;
+    heldHands = { left: false, right: false };
+    syncHoldVisual();
     playBtn.textContent = '▶ 開始';
     stageRenderer.resetEffects();
     updateHud();
@@ -263,25 +293,57 @@
     }
   }
 
-  function handleDrumTap(hand) {
-    audio.unlock();
-    audio.playTaikoHit();
+  function syncHoldVisual() {
+    const holding = Boolean(isPlaying && judge && judge.isHolding());
+    padLeft.classList.toggle('holding', holding && heldHands.left);
+    padRight.classList.toggle('holding', holding && heldHands.right);
+  }
 
+  function flashPad(hand) {
     const padEl = hand === 'left' ? padLeft : padRight;
     padEl.classList.add('hit');
     window.setTimeout(() => padEl.classList.remove('hit'), 90);
+  }
+
+  function handleDrumDown(hand) {
+    if (heldHands[hand]) return;
+    heldHands[hand] = true;
+    audio.unlock();
+    audio.playTaikoHit();
+    flashPad(hand);
 
     if (!isPlaying || !clock) {
-      // Allow test-tapping drum freely before starting
       stageRenderer.triggerTapEffect(hand, null);
       drawFrame();
+      syncHoldVisual();
       return;
     }
 
     const tapBeat = clock.beatAt(audio.currentTime());
     const judgment = judge.registerTap(tapBeat, bpm);
-    stageRenderer.triggerTapEffect(hand, judgment);
+    if (judgment.alsoSustained) {
+      stageRenderer.triggerTapEffect(hand, judgment.alsoSustained);
+    }
+    if (!judgment.joined) {
+      stageRenderer.triggerTapEffect(hand, judgment);
+    }
     updateHud();
+    syncHoldVisual();
+  }
+
+  function handleDrumUp(hand) {
+    if (!heldHands[hand]) return;
+    heldHands[hand] = false;
+    syncHoldVisual();
+    if (!isPlaying || !clock) return;
+    if (heldHands.left || heldHands.right) return;
+
+    const releaseBeat = clock.beatAt(audio.currentTime());
+    const result = judge.registerRelease(releaseBeat, bpm);
+    if (!result) return;
+    stageRenderer.triggerTapEffect(hand, result);
+    updateHud();
+    syncHoldVisual();
   }
 
   function loop(nowMs) {
@@ -292,9 +354,15 @@
 
     currentBeat = clock.beatAt(audio.currentTime());
     const missed = judge.updateAutoMisses(currentBeat, bpm);
+    const sustained = judge.resolveSustains(currentBeat, bpm);
     if (missed.length > 0) {
       stageRenderer.triggerMissEffect();
       updateHud();
+    }
+    if (sustained) {
+      stageRenderer.triggerTapEffect(null, sustained);
+      updateHud();
+      syncHoldVisual();
     }
 
     stageRenderer.update(dt);
@@ -315,16 +383,20 @@
 
     // Flush any remaining pending notes just in case
     judge.updateAutoMisses(compiledLesson.totalBeats + 4, bpm);
+    judge.resolveSustains(compiledLesson.totalBeats + 4, bpm);
     updateHud();
     drawFrame();
 
     const summary = judge.getSummary();
-    saveLessonResult(currentLesson.id, summary);
+    const phase = round === 'animation' ? 'bridge' : 'final';
+    saveRoundResult(currentLesson.id, phase === 'bridge' ? 'animation' : 'score', summary);
     audio.playSuccessFanfare();
-    showResultsModal(summary);
+    showResultsModal(summary, phase);
   }
 
-  function showResultsModal(summary) {
+  function showResultsModal(summary, phase) {
+    const isBridge = phase === 'bridge';
+    resultsTitle.textContent = isBridge ? '動畫關完成！' : '樂譜關完成！';
     resultsStars.textContent = [1, 2, 3]
       .map((i) => (i <= summary.stars ? '★' : '☆'))
       .join(' ');
@@ -339,11 +411,15 @@
     resMiss.textContent = String(summary.missCount);
     resExtra.textContent = String(summary.extraTapCount);
 
-    let coach = '完成練習啦！再挑戰一次，試下打破自己嘅最高分！';
-    if (summary.accuracy >= 92 && summary.extraTapCount <= 1) {
-      coach = '節奏感超強！你可以挑戰下一關，或者調快速度試下極限！';
+    let coach = isBridge
+      ? '動畫關完成！下一步係樂譜關：同一段節奏，今次只看五線譜。關卡星星以樂譜關計。'
+      : '樂譜關完成！你而家可以只靠五線譜打節奏。再挑戰一次，試下打破自己嘅最高分！';
+    if (summary.holdMissCount > 0) {
+      coach = '小貼士：長音要按住鼓面，直到條線行完。放開太早唔計分！';
+    } else if (!isBridge && summary.accuracy >= 92 && summary.extraTapCount <= 1) {
+      coach = '視譜成功！你可以挑戰下一關，或者調快速度試下極限！';
     } else if (summary.extraTapCount >= 3) {
-      coach = '小貼士：小心休止符同兩拍長音，心裏要繼續靜靜數拍，忍住手唔好偷敲！';
+      coach = '小貼士：小心休止符。長音要按住，唔好中途再敲多一下！';
     } else if (summary.earlyCount > summary.lateCount + 2) {
       coach = '小貼士：你有少少搶拍（偏快），試下聽清楚節拍器聲先落手！';
     } else if (summary.lateCount > summary.earlyCount + 2) {
@@ -355,7 +431,10 @@
 
     const currentIdx = LESSONS.findIndex((l) => l.id === currentLesson.id);
     const hasNext = currentIdx >= 0 && currentIdx < LESSONS.length - 1;
-    resNextBtn.classList.toggle('hidden', !hasNext);
+    resScoreRoundBtn.classList.toggle('hidden', !isBridge);
+    resAnimRoundBtn.classList.toggle('hidden', isBridge);
+    resReplayBtn.textContent = isBridge ? '↺ 再玩動畫關' : '↺ 再玩樂譜關';
+    resNextBtn.classList.toggle('hidden', isBridge || !hasNext);
 
     resultsModal.classList.remove('hidden');
   }
@@ -368,9 +447,9 @@
       combo: judge.combo,
       showCounts,
       isPlaying,
-      viewMode,
+      viewMode: viewModeForRound(),
     });
-    if (viewMode !== 'track') {
+    if (viewModeForRound() !== 'track') {
       notationRenderer.render({
         compiledLesson,
         notesById,
@@ -445,12 +524,6 @@
     });
   }
 
-  for (const btn of viewModeBtns) {
-    btn.addEventListener('click', () => {
-      applyViewMode(btn.dataset.mode);
-    });
-  }
-
   setupToggle(toggleMetronome, '節拍器', true, (v) => {
     audio.metronomeEnabled = v;
   });
@@ -473,29 +546,56 @@
 
     if (e.code === 'KeyF') {
       e.preventDefault();
-      handleDrumTap('left');
+      handleDrumDown('left');
     } else if (e.code === 'KeyJ') {
       e.preventDefault();
-      handleDrumTap('right');
+      handleDrumDown('right');
     } else if (e.code === 'Space' && !isPlaying) {
       e.preventDefault();
       startExercise();
     }
   });
 
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyF') handleDrumUp('left');
+    else if (e.code === 'KeyJ') handleDrumUp('right');
+  });
+
   // Touch / Mouse input on iPad & Desktop
-  padLeft.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    handleDrumTap('left');
-  });
-  padRight.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    handleDrumTap('right');
-  });
+  function bindPad(el, hand) {
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch (_) {
+        // Ignore if the pointer cannot be captured
+      }
+      handleDrumDown(hand);
+    });
+    const release = () => handleDrumUp(hand);
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+  }
+  bindPad(padLeft, 'left');
+  bindPad(padRight, 'right');
 
   // Results modal actions
   resReplayBtn.addEventListener('click', () => {
     resultsModal.classList.add('hidden');
+    startExercise();
+  });
+
+  resScoreRoundBtn.addEventListener('click', () => {
+    resultsModal.classList.add('hidden');
+    round = 'score';
+    applyRound();
+    startExercise();
+  });
+
+  resAnimRoundBtn.addEventListener('click', () => {
+    resultsModal.classList.add('hidden');
+    round = 'animation';
+    applyRound();
     startExercise();
   });
 

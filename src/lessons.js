@@ -10,7 +10,7 @@
    * - 'q'  : quarter note (1 beat, 1 hit)
    * - 'r'  : quarter rest (1 beat, 0 hits)
    * - 'ee' : pair of beamed eighth notes (1 beat, 2 hits: beat + '&')
-   * - 'h'  : half note (2 beats, 1 hit on beat 1, hold/count beat 2)
+   * - 'h'  : half note (2 beats). The hit must be held until the note is almost over or it does not score.
    */
   const LESSONS = [
     {
@@ -272,7 +272,7 @@
       title: '認識二分音符',
       subtitle: '空心音符要數足兩拍！',
       badge: '二分音符',
-      tip: '空心「二分音符」敲 1 下要等足 2 拍（數 1 - 2），唔好偷步敲！',
+      tip: '空心二分音符要按住鼓面數足兩拍，放開太早唔計分！',
       defaultBpm: 84,
       minBpm: 50,
       maxBpm: 125,
@@ -295,7 +295,7 @@
       title: '長短拍子大對比',
       subtitle: '二分、四分、八分與休止同場出現',
       badge: '長短對比',
-      tip: '長拍要夠定，短拍要夠快，試下關掉「數拍」挑戰自己！',
+      tip: '長音要按住到尾先計分，短拍點一下就得。',
       defaultBpm: 88,
       minBpm: 55,
       maxBpm: 130,
@@ -345,7 +345,7 @@
       title: '極速視譜衝刺',
       subtitle: '高速度切換多樣節奏型態',
       badge: '速度挑戰',
-      tip: '速度提升至 100 BPM！建議試用「只看樂譜」模式考驗視譜真功夫！',
+      tip: '速度提升至 100 BPM！動畫關之後，樂譜關要淨係睇五線譜打完！',
       defaultBpm: 100,
       minBpm: 60,
       maxBpm: 140,
