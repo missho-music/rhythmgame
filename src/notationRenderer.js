@@ -174,18 +174,93 @@
           }
         }
 
-        // Smooth playhead on active row (and waiting indicator on Row 1 during count-in)
+        // Render slots in this row. Noteheads sit on the sounding beat so the
+        // playhead (drawn after the notes) crosses each one as the click plays.
         const rowStartBeat = startBar * 4;
         const rowEndBeat = endBar * 4;
-        const showPlayhead =
-          isPlaying &&
-          ((r === 0 && currentBeat < 0) ||
-            (currentBeat >= rowStartBeat - 0.12 && currentBeat < rowEndBeat));
+        const beatW = barW / 4;
+        const rowSlots = compiledLesson.slots.filter(
+          (s) => s.barIdx >= startBar && s.barIdx < endBar
+        );
+
+        for (const slot of rowSlots) {
+          const onAttack = (beat, until) =>
+            isPlaying && currentBeat >= beat - 0.035 && currentBeat < until;
+
+          if (slot.symbol === 'q') {
+            const x = this._beatX(barsAreaLeft, barW, rowStartBeat, slot.beatPos);
+            const note = notesById.get(slot.noteIds[0]);
+            const isActiveBeat = onAttack(slot.beatPos, slot.beatPos + 0.28);
+            const color = this._noteColor(note, isActiveBeat);
+            this._drawQuarterNote(ctx, x, staffCenterY, lineGap, stemRatio, color, note?.status);
+            if (showCounts) {
+              this._drawCountLabel(ctx, x, countY, slot.countLabels[0], isActiveBeat, false, note?.status, rowCount, beatW);
+            }
+          } else if (slot.symbol === 'h') {
+            const x = this._beatX(barsAreaLeft, barW, rowStartBeat, slot.beatPos);
+            const xEnd = this._beatX(barsAreaLeft, barW, rowStartBeat, slot.beatPos + slot.durationBeats);
+            const note = notesById.get(slot.noteIds[0]);
+            const isActiveBeat =
+              isPlaying &&
+              currentBeat >= slot.beatPos - 0.035 &&
+              currentBeat < slot.beatPos + slot.durationBeats;
+            const color = this._noteColor(note, isActiveBeat);
+            const heardBeat = Math.min(
+              slot.beatPos + slot.durationBeats,
+              Math.max(slot.beatPos, currentBeat)
+            );
+            const xHeard = this._beatX(barsAreaLeft, barW, rowStartBeat, heardBeat);
+            this._drawHalfSustain(ctx, x, xEnd, xHeard, staffCenterY, lineGap, note, isPlaying && currentBeat > slot.beatPos);
+            this._drawHalfNote(ctx, x, staffCenterY, lineGap, stemRatio, color, note?.status);
+            if (showCounts) {
+              const label = beatW < 32 ? `${slot.beatInBar + 1}-${slot.beatInBar + 2}` : slot.countLabels[0];
+              const labelX = (x + xEnd) / 2;
+              this._drawCountLabel(ctx, labelX, countY, label, isActiveBeat, false, note?.status, rowCount, beatW * 1.7);
+            }
+          } else if (slot.symbol === 'r') {
+            const x = this._beatX(barsAreaLeft, barW, rowStartBeat, slot.beatPos);
+            const isActiveBeat = onAttack(slot.beatPos, slot.beatPos + 0.55);
+            this._drawQuarterRest(ctx, x, staffCenterY, lineGap, isActiveBeat ? '#4f46e5' : '#334155');
+            if (showCounts) {
+              this._drawCountLabel(ctx, x, countY, slot.countLabels[0], isActiveBeat, true, null, rowCount, beatW);
+            }
+          } else if (slot.symbol === 'ee') {
+            const x1 = this._beatX(barsAreaLeft, barW, rowStartBeat, slot.beatPos);
+            const x2 = this._beatX(barsAreaLeft, barW, rowStartBeat, slot.beatPos + 0.5);
+            const note1 = notesById.get(slot.noteIds[0]);
+            const note2 = notesById.get(slot.noteIds[1]);
+
+            const active1 = onAttack(slot.beatPos, slot.beatPos + 0.46);
+            const active2 = onAttack(slot.beatPos + 0.5, slot.beatPos + 0.96);
+
+            const c1 = this._noteColor(note1, active1);
+            const c2 = this._noteColor(note2, active2);
+
+            this._drawBeamedEighths(ctx, x1, x2, staffCenterY, lineGap, stemRatio, c1, c2, note1?.status, note2?.status);
+
+            if (showCounts) {
+              this._drawCountLabel(ctx, x1, countY, slot.countLabels[0], active1, false, note1?.status, rowCount, beatW * 0.5);
+              this._drawCountLabel(ctx, x2, countY, slot.countLabels[1], active2, false, note2?.status, rowCount, beatW * 0.5);
+            }
+          }
+        }
+
+        // Playhead is drawn last so it is visible crossing the notehead
+        // at the same moment the metronome and backing hit that beat.
+        let showPlayhead = false;
+        let playheadX = 0;
+        if (isPlaying && r === 0 && currentBeat < 0 && currentBeat >= -1) {
+          showPlayhead = true;
+          const xArrive = this._beatX(barsAreaLeft, barW, rowStartBeat, rowStartBeat);
+          const t = currentBeat + 1;
+          playheadX = staffLeft + (xArrive - staffLeft) * t;
+        } else if (isPlaying && currentBeat >= rowStartBeat && currentBeat < rowEndBeat) {
+          showPlayhead = true;
+          const clampedBeat = Math.min(rowEndBeat - 0.001, currentBeat);
+          playheadX = this._beatX(barsAreaLeft, barW, rowStartBeat, clampedBeat);
+        }
 
         if (showPlayhead) {
-          const clampedBeat = Math.max(rowStartBeat, Math.min(rowEndBeat, currentBeat));
-          const localBeat = clampedBeat - rowStartBeat;
-          const playheadX = barsAreaLeft + (localBeat / 4) * barW;
           const cursorTop = rowTop + headerH + 1;
           const cursorBottom = staffBottom + 6;
 
@@ -214,77 +289,56 @@
           ctx.restore();
         }
 
-        // Render slots in this row
-        const rowSlots = compiledLesson.slots.filter(
-          (s) => s.barIdx >= startBar && s.barIdx < endBar
-        );
-
-        for (const slot of rowSlots) {
-          const barOffset = slot.barIdx - startBar;
-          const beatW = barW / 4;
-          const beatStartX = barsAreaLeft + barOffset * barW + slot.beatInBar * beatW;
-
-          const isActiveBeat =
-            isPlaying &&
-            currentBeat >= slot.beatPos - 0.08 &&
-            currentBeat < slot.beatPos + (slot.durationBeats || 1) - 0.08;
-
-          if (slot.symbol === 'q') {
-            const x = beatStartX + beatW * 0.45;
-            const note = notesById.get(slot.noteIds[0]);
-            const color = this._noteColor(note, isActiveBeat);
-            this._drawQuarterNote(ctx, x, staffCenterY, lineGap, stemRatio, color, note?.status);
-            if (showCounts) {
-              this._drawCountLabel(ctx, x, countY, slot.countLabels[0], isActiveBeat, false, note?.status, rowCount, beatW);
-            }
-          } else if (slot.symbol === 'h') {
-            const x = beatStartX + beatW * 0.45;
-            const note = notesById.get(slot.noteIds[0]);
-            const color = this._noteColor(note, isActiveBeat);
-            this._drawHalfNote(ctx, x, staffCenterY, lineGap, stemRatio, color, note?.status);
-            if (showCounts) {
-              const label = beatW < 36 ? `${slot.beatInBar + 1}-${slot.beatInBar + 2}` : slot.countLabels[0];
-              this._drawCountLabel(ctx, x + beatW * 0.25, countY, label, isActiveBeat, false, note?.status, rowCount, beatW * 1.6);
-            }
-          } else if (slot.symbol === 'r') {
-            const x = beatStartX + beatW * 0.48;
-            this._drawQuarterRest(ctx, x, staffCenterY, lineGap, isActiveBeat ? '#4f46e5' : '#334155');
-            if (showCounts) {
-              this._drawCountLabel(ctx, x, countY, slot.countLabels[0], isActiveBeat, true, null, rowCount, beatW);
-            }
-          } else if (slot.symbol === 'ee') {
-            const x1 = beatStartX + beatW * 0.26;
-            const x2 = beatStartX + beatW * 0.72;
-            const note1 = notesById.get(slot.noteIds[0]);
-            const note2 = notesById.get(slot.noteIds[1]);
-
-            const active1 =
-              isPlaying && currentBeat >= slot.beatPos - 0.08 && currentBeat < slot.beatPos + 0.42;
-            const active2 =
-              isPlaying && currentBeat >= slot.beatPos + 0.42 && currentBeat < slot.beatPos + 0.92;
-
-            const c1 = this._noteColor(note1, active1);
-            const c2 = this._noteColor(note2, active2);
-
-            this._drawBeamedEighths(ctx, x1, x2, staffCenterY, lineGap, stemRatio, c1, c2, note1?.status, note2?.status);
-
-            if (showCounts) {
-              this._drawCountLabel(ctx, x1, countY, slot.countLabels[0], active1, false, note1?.status, rowCount, beatW * 0.48);
-              this._drawCountLabel(ctx, x2, countY, slot.countLabels[1], active2, false, note2?.status, rowCount, beatW * 0.48);
-            }
-          }
-        }
-
         ctx.restore();
       }
     }
 
+    /**
+     * X position of a musical beat. The same mapping drives noteheads,
+     * sustain bars, and the playhead, so the cursor meets the note when it sounds.
+     */
+    _beatX(barsAreaLeft, barW, rowStartBeat, beat) {
+      const beatW = barW / 4;
+      const inset = Math.min(7, beatW * 0.16);
+      return barsAreaLeft + ((beat - rowStartBeat) / 4) * barW + inset;
+    }
+
     _noteColor(note, isActive) {
       if (!note) return '#1e293b';
+      if (note.status === 'holding') return '#db2777';
       if (note.status === 'perfect') return '#d97706';
       if (note.status === 'good') return '#059669';
       if (note.status === 'miss') return '#dc2626';
       return isActive ? '#4f46e5' : '#0f172a';
+    }
+
+    _drawHalfSustain(ctx, xStart, xEnd, xHeard, centerY, lineGap, note, showProgress) {
+      const y = centerY + lineGap * 0.78;
+      const x0 = xStart + lineGap * 0.7;
+      const x1 = Math.max(x0 + 4, xEnd - 1);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = Math.max(3.2, lineGap * 0.42);
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x1, y);
+      ctx.stroke();
+
+      if (showProgress) {
+        const xNow = Math.max(x0, Math.min(x1, xHeard));
+        let color = '#4f46e5';
+        if (note?.status === 'holding') color = '#db2777';
+        else if (note?.status === 'perfect') color = '#d97706';
+        else if (note?.status === 'good') color = '#059669';
+        else if (note?.status === 'miss') color = '#dc2626';
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x0, y);
+        ctx.lineTo(xNow, y);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     _drawPercussionClef(ctx, x, centerY, lineGap) {

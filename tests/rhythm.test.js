@@ -61,13 +61,65 @@ test('RhythmJudge scores perfect, good, rest taps, half-note holds, and auto-mis
   assert.equal(r3.onRest, true);
   assert.equal(judge.extraTapCount, 1);
 
-  // Lesson 12 starts with ['h', 'q', 'q'] (half note on beats 0..1)
+  // Lesson 12 starts with ['h', 'q', 'q'] (half note on beats 0..2)
   const compiledHalf = compileLesson(LESSONS[11]);
   const judgeHalf = new RhythmJudge(compiledHalf);
-  assert.equal(judgeHalf.registerTap(0.0, 84).type, 'perfect');
-  const holdTap = judgeHalf.registerTap(1.0, 84);
-  assert.equal(holdTap.type, 'extra');
-  assert.equal(holdTap.onHold, true);
+  const started = judgeHalf.registerTap(0.0, 84);
+  assert.equal(started.type, 'holding');
+  assert.equal(judgeHalf.score, 0, 'a half note does not score until it is held');
+  const joined = judgeHalf.registerTap(1.0, 84);
+  assert.equal(joined.joined, true);
+  assert.equal(judgeHalf.extraTapCount, 0);
+  const held = judgeHalf.resolveSustains(1.9, 84);
+  assert.equal(held.type, 'perfect');
+  assert.ok(judgeHalf.score > 0);
+});
+
+test('half notes miss when released early and still allow the next hit', () => {
+  const { holdCompleteBeat } = require('../src/rhythmEngine.js');
+  const compiledHalf = compileLesson(LESSONS[11]);
+  const bpm = 84;
+  const judge = new RhythmJudge(compiledHalf);
+  const half = compiledHalf.notes[0];
+  assert.equal(half.kind, 'half');
+  const completeAt = holdCompleteBeat(half, bpm);
+  assert.ok(completeAt > half.beatPos + 0.8, 'players must hold most of the long note');
+  assert.ok(completeAt < half.beatPos + half.durationBeats, 'hold resolves before the note ends');
+  const nextEarly = 2 - 130 / (60000 / bpm);
+  assert.ok(completeAt < nextEarly, 'the sustain ends before the next note can be struck');
+
+  assert.equal(judge.registerTap(0, bpm).type, 'holding');
+  const early = judge.registerRelease(0.2, bpm);
+  assert.equal(early.type, 'hold-miss');
+  assert.equal(judge.score, 0);
+  assert.equal(judge.missCount, 1);
+  assert.equal(judge.holdMissCount, 1);
+  assert.equal(judge.notes[0].status, 'miss');
+  assert.equal(judge.registerTap(2, bpm).type, 'perfect');
+
+  const clean = new RhythmJudge(compiledHalf);
+  assert.equal(clean.registerTap(0, bpm).type, 'holding');
+  assert.equal(clean.resolveSustains(completeAt - 0.05, bpm), null);
+  assert.equal(clean.score, 0);
+  const done = clean.resolveSustains(completeAt + 0.01, bpm);
+  assert.equal(done.type, 'perfect');
+  assert.equal(done.sustained, true);
+  assert.equal(clean.registerTap(2, bpm).type, 'perfect');
+  assert.equal(clean.registerTap(3, bpm).type, 'perfect');
+  assert.equal(clean.missCount, 0);
+
+  // Re-attacking the next half note must not be swallowed by the previous hold.
+  const twoHalves = compileLesson({
+    ...LESSONS[11],
+    bars: [['h', 'h'], ['q', 'q', 'q', 'q']],
+  });
+  const paired = new RhythmJudge(twoHalves);
+  paired.registerTap(0, bpm);
+  const firstDone = paired.resolveSustains(holdCompleteBeat(twoHalves.notes[0], bpm) + 0.01, bpm);
+  assert.equal(firstDone.type, 'perfect');
+  const second = paired.registerTap(2, bpm);
+  assert.equal(second.type, 'holding');
+  assert.equal(second.note.id, twoHalves.notes[1].id);
 });
 
 test('RhythmJudge produces 3 stars and S rank on clean playthrough', () => {
@@ -353,4 +405,113 @@ test('NotationRenderer keeps bar labels strictly above stems and count labels st
     // Bar label top is row1Label.y, font height ~10px -> bottom ~ row1Label.y + 11
     assert.ok(highestStemY >= row1Label.y + 11, `height=${height}: stem top (${highestStemY}) overlapped label bottom (${row1Label.y + 11})`);
   }
+});
+
+test('notation playhead lands on the notehead at the sounding beat', () => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const path = require('node:path');
+
+  const translates = [];
+  const playheads = [];
+  let strokeStyle = '#000';
+  let lastMoveX = 0;
+  let lastMoveY = 0;
+  const noop = () => {};
+  const gradStub = { addColorStop: noop };
+  const mockCtx = {
+    clearRect: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    beginPath: noop,
+    closePath: noop,
+    moveTo: (x, y) => {
+      lastMoveX = x;
+      lastMoveY = y;
+    },
+    lineTo: (x, y) => {
+      const tall = Math.abs(y - lastMoveY) > 28 && Math.abs(x - lastMoveX) < 0.6;
+      if (strokeStyle === '#4f46e5' && tall) playheads.push(lastMoveX);
+      lastMoveX = x;
+      lastMoveY = y;
+    },
+    arc: noop,
+    ellipse: noop,
+    quadraticCurveTo: noop,
+    roundRect: noop,
+    fill: noop,
+    stroke: noop,
+    fillText: noop,
+    strokeText: noop,
+    save: noop,
+    restore: noop,
+    translate: (x, y) => {
+      translates.push({ x, y });
+    },
+    rotate: noop,
+    scale: noop,
+    setLineDash: noop,
+    setTransform: noop,
+    measureText: (t) => ({ width: String(t).length * 7 }),
+    createLinearGradient: () => gradStub,
+    get strokeStyle() {
+      return strokeStyle;
+    },
+    set strokeStyle(value) {
+      strokeStyle = value;
+    },
+  };
+
+  const sandbox = { window: { devicePixelRatio: 1 }, globalThis: null };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/notationRenderer.js'), 'utf8'), sandbox);
+
+  const notation = new sandbox.TaikoNotationRenderer({
+    width: 900,
+    height: 280,
+    style: {},
+    parentElement: { getBoundingClientRect: () => ({ width: 900, height: 280 }) },
+    getContext: () => mockCtx,
+  });
+  notation.resize();
+
+  // Lesson 5 bar 1: quarter, quarter, eighth-pair, quarter — an eighth sounds on beat 2.5
+  const compiled = compileLesson(LESSONS[4]);
+  const notesById = new Map(compiled.notes.map((n) => [n.id, n]));
+
+  function capture(beat) {
+    translates.length = 0;
+    playheads.length = 0;
+    notation.render({
+      compiledLesson: compiled,
+      notesById,
+      currentBeat: beat,
+      showCounts: true,
+      isPlaying: true,
+    });
+    const topY = Math.min(...translates.map((t) => t.y));
+    const heads = translates
+      .filter((t) => Math.abs(t.y - topY) < 2)
+      .map((t) => t.x)
+      .sort((a, b) => a - b);
+    assert.equal(playheads.length, 1, `expected one playhead at beat ${beat}`);
+    return { playhead: playheads[0], heads };
+  }
+
+  const downbeat = capture(0);
+  assert.ok(
+    downbeat.heads.some((hx) => Math.abs(hx - downbeat.playhead) < 1.5),
+    'playhead should sit on the note that sounds at beat 0'
+  );
+
+  const andOfThree = capture(2.5);
+  const spacing = downbeat.heads[1] - downbeat.heads[0];
+  assert.ok(spacing > 8);
+  const beatsTravelled = (andOfThree.playhead - downbeat.playhead) / spacing;
+  assert.ok(Math.abs(beatsTravelled - 2.5) < 0.08, `playhead moved ${beatsTravelled} beats, expected 2.5`);
+  assert.ok(
+    andOfThree.heads.some((hx) => Math.abs(hx - andOfThree.playhead) < 1.5),
+    'the off-beat eighth should sit under the playhead when it sounds'
+  );
 });

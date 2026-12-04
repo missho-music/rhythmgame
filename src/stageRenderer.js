@@ -76,11 +76,25 @@
               ? '不錯 (偏慢)'
               : '不錯!';
         this._spawnFloatingText(fx, fy - 44, hint, '#6ee7b7', 18);
+      } else if (judgment.type === 'holding') {
+        if (judgment.joined) {
+          this.targetPulseColor = '#f472b6';
+          return;
+        }
+        this.targetPulseColor = '#f472b6';
+        this.mascotMood = 'happy';
+        this.mascotMoodTimer = 0.35;
+        this._spawnFloatingText(fx, fy - 44, '按住!', '#f9a8d4', 20);
+      } else if (judgment.type === 'hold-miss') {
+        this.targetPulseColor = '#f87171';
+        this.mascotMood = 'oops';
+        this.mascotMoodTimer = 0.5;
+        this._spawnFloatingText(fx, fy - 44, '放早了!', '#fca5a5', 18);
       } else if (judgment.type === 'extra') {
         this.targetPulseColor = '#f87171';
         this.mascotMood = 'oops';
         this.mascotMoodTimer = 0.45;
-        const msg = judgment.onRest ? '休止符!' : judgment.onHold ? '要數兩拍!' : '多敲了';
+        const msg = judgment.onRest ? '休止符!' : judgment.onHold ? '長音要按住!' : '多敲了';
         this._spawnFloatingText(fx, fy - 44, msg, '#fca5a5', 17);
       }
     }
@@ -122,9 +136,11 @@
       if (this.floatingTexts.length >= 3) {
         this.floatingTexts.shift();
       }
+      const last = this.floatingTexts[this.floatingTexts.length - 1];
+      const stackedY = last && last.life > 0.85 ? Math.min(last.y, y) - 28 : y;
       this.floatingTexts.push({
         x,
-        y,
+        y: stackedY,
         text,
         color,
         size,
@@ -218,7 +234,7 @@
         ctx.font = '700 15px "PingFang HK", "Noto Sans TC", system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('視譜模式：請看下方樂譜，按「開始」或空白鍵起拍！', w * 0.5, stageH - 28);
+        ctx.fillText('樂譜關：只看五線譜，長音要按住', w * 0.5, stageH < 190 ? 16 : stageH - 28);
         ctx.restore();
       }
 
@@ -316,9 +332,10 @@
 
     _drawMascot(ctx, w, stageH, currentBeat, combo, isPlaying) {
       const cx = w * 0.5;
-      const bounce = isPlaying ? Math.abs(Math.sin(currentBeat * Math.PI)) * 9 : 0;
-      const baseScale = Math.min(1, stageH / 140);
-      const cy = stageH - 46 * baseScale - bounce;
+      const shortStage = stageH < 190;
+      const bounce = isPlaying ? Math.abs(Math.sin(currentBeat * Math.PI)) * (shortStage ? 5 : 9) : 0;
+      const baseScale = Math.min(1, stageH / 140) * (shortStage ? 0.74 : 1);
+      const cy = stageH - (shortStage ? 30 : 46) * baseScale - bounce;
 
       ctx.save();
       ctx.translate(cx, cy);
@@ -593,14 +610,16 @@
         if (note.beatPos + (note.durationBeats || 1) < currentBeat - pastBeats || note.beatPos > currentBeat + lookaheadBeats) {
           continue;
         }
-        // Hide hit notes once successfully popped
-        if (note.status === 'perfect' || note.status === 'good') {
+        const isEighth = note.kind === 'eighth-on' || note.kind === 'eighth-off';
+        const isHalf = note.kind === 'half';
+        // Short notes pop on a hit. Long notes stay until their full length
+        // has crossed the target, so the tail matches the music.
+        const sustainDone = !isHalf || currentBeat >= note.beatPos + (note.durationBeats || 2) - 0.02;
+        if ((note.status === 'perfect' || note.status === 'good') && sustainDone) {
           continue;
         }
 
         const nx = hitX + (note.beatPos - currentBeat) * pxPerBeat;
-        const isEighth = note.kind === 'eighth-on' || note.kind === 'eighth-off';
-        const isHalf = note.kind === 'half';
         const r = isEighth
           ? Math.min(19, laneHeight * 0.19)
           : isHalf
@@ -612,16 +631,34 @@
           ctx.globalAlpha = 0.4;
         }
 
-        // Half-note 2-beat tail pill so students see it lasts 2 beats
+        // Half-note tail is exactly durationBeats long, so it leaves the
+        // target on the same beat the sustain is supposed to end.
         if (isHalf) {
-          const tailEndX = nx + pxPerBeat * 1.1;
-          ctx.fillStyle = note.status === 'miss' ? 'rgba(100, 116, 139, 0.45)' : 'rgba(236, 72, 153, 0.32)';
+          const dur = note.durationBeats || 2;
+          const tailEndX = nx + pxPerBeat * dur;
+          const heldBeats = Math.max(0, Math.min(dur, currentBeat - note.beatPos));
+          const heldEndX = nx + pxPerBeat * heldBeats;
+          ctx.fillStyle = note.status === 'miss' ? 'rgba(100, 116, 139, 0.4)' : 'rgba(236, 72, 153, 0.22)';
           ctx.strokeStyle = note.status === 'miss' ? '#64748b' : '#f472b6';
           ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.roundRect(nx, laneY - r * 0.68, tailEndX - nx, r * 1.36, r * 0.68);
+          ctx.roundRect(nx, laneY - r * 0.68, Math.max(4, tailEndX - nx), r * 1.36, r * 0.68);
           ctx.fill();
           ctx.stroke();
+          if (heldBeats > 0.04 && note.status !== 'miss') {
+            const fillColor =
+              note.status === 'holding'
+                ? 'rgba(244, 114, 182, 0.92)'
+                : note.status === 'perfect'
+                  ? 'rgba(251, 191, 36, 0.85)'
+                  : note.status === 'good'
+                    ? 'rgba(52, 211, 153, 0.85)'
+                    : 'rgba(244, 114, 182, 0.55)';
+            ctx.fillStyle = fillColor;
+            ctx.beginPath();
+            ctx.roundRect(nx, laneY - r * 0.68, Math.max(4, heldEndX - nx), r * 1.36, r * 0.68);
+            ctx.fill();
+          }
         }
 
         // Outer white ring
@@ -634,11 +671,13 @@
         ctx.fillStyle =
           note.status === 'miss'
             ? '#64748b'
-            : isEighth
-              ? '#f59e0b'
-              : isHalf
-                ? '#ec4899'
-                : '#ef4444';
+            : note.status === 'holding'
+              ? '#db2777'
+              : isEighth
+                ? '#f59e0b'
+                : isHalf
+                  ? '#ec4899'
+                  : '#ef4444';
         ctx.beginPath();
         ctx.arc(nx, laneY, r, 0, Math.PI * 2);
         ctx.fill();
@@ -675,21 +714,25 @@
       const beatIdx = Math.min(4, Math.max(1, Math.floor(currentBeat + 4) + 1));
       const frac = (currentBeat + 4) - Math.floor(currentBeat + 4);
       const scale = 1 + Math.max(0, 0.22 * (1 - frac * 2.5));
+      const compact = stageH < 190;
+      const boxW = compact ? 150 : 210;
+      const boxH = compact ? 32 : 56;
+      const y = compact ? 22 : stageH * 0.42;
 
       ctx.save();
-      ctx.translate(w * 0.5, stageH * 0.42);
+      ctx.translate(w * 0.5, y);
       ctx.scale(scale, scale);
 
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillStyle = compact ? '#0f172a' : 'rgba(15, 23, 42, 0.78)';
       ctx.beginPath();
-      ctx.roundRect(-105, -28, 210, 56, 28);
+      ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, boxH / 2);
       ctx.fill();
       ctx.strokeStyle = '#fbbf24';
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
       ctx.fillStyle = '#fde047';
-      ctx.font = '900 22px "PingFang HK", "Noto Sans TC", system-ui, -apple-system, sans-serif';
+      ctx.font = `900 ${compact ? 16 : 22}px "PingFang HK", "Noto Sans TC", system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`預備拍：${beatIdx}`, 0, 1);
