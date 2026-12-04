@@ -1,4 +1,11 @@
 (function (root) {
+  function holdLengthBeats(durationBeats) {
+    const fromEngine = root.TaikoRhythmEngine && root.TaikoRhythmEngine.holdLengthBeats;
+    if (fromEngine) return fromEngine(durationBeats);
+    const beats = Number(durationBeats) || 2;
+    return Math.min(beats - 0.7, Math.max(0.9, beats * 0.55));
+  }
+
   class StageRenderer {
     constructor(canvas) {
       this.canvas = canvas;
@@ -612,9 +619,10 @@
         }
         const isEighth = note.kind === 'eighth-on' || note.kind === 'eighth-off';
         const isHalf = note.kind === 'half';
-        // Short notes pop on a hit. Long notes stay until their full length
-        // has crossed the target, so the tail matches the music.
-        const sustainDone = !isHalf || currentBeat >= note.beatPos + (note.durationBeats || 2) - 0.02;
+        const tailBeats = isHalf ? holdLengthBeats(note.durationBeats || 2) : 0;
+        // Short notes pop on a hit. A long note's tail stops short of the next
+        // attack, so it leaves the target before that note arrives.
+        const sustainDone = !isHalf || currentBeat >= note.beatPos + tailBeats - 0.02;
         if ((note.status === 'perfect' || note.status === 'good') && sustainDone) {
           continue;
         }
@@ -631,12 +639,10 @@
           ctx.globalAlpha = 0.4;
         }
 
-        // Half-note tail is exactly durationBeats long, so it leaves the
-        // target on the same beat the sustain is supposed to end.
+        // Tail matches the hold that scores, and stops before the next note.
         if (isHalf) {
-          const dur = note.durationBeats || 2;
-          const tailEndX = nx + pxPerBeat * dur;
-          const heldBeats = Math.max(0, Math.min(dur, currentBeat - note.beatPos));
+          const tailEndX = nx + pxPerBeat * tailBeats;
+          const heldBeats = Math.max(0, Math.min(tailBeats, currentBeat - note.beatPos));
           const heldEndX = nx + pxPerBeat * heldBeats;
           ctx.fillStyle = note.status === 'miss' ? 'rgba(100, 116, 139, 0.4)' : 'rgba(236, 72, 153, 0.22)';
           ctx.strokeStyle = note.status === 'miss' ? '#64748b' : '#f472b6';
