@@ -1,4 +1,11 @@
 (function (root) {
+  function holdLengthBeats(durationBeats) {
+    const fromEngine = root.TaikoRhythmEngine && root.TaikoRhythmEngine.holdLengthBeats;
+    if (fromEngine) return fromEngine(durationBeats);
+    const beats = Number(durationBeats) || 2;
+    return Math.min(beats - 0.7, Math.max(0.9, beats * 0.55));
+  }
+
   class NotationRenderer {
     constructor(canvas) {
       this.canvas = canvas;
@@ -198,15 +205,16 @@
             }
           } else if (slot.symbol === 'h') {
             const x = this._beatX(barsAreaLeft, barW, rowStartBeat, slot.beatPos);
-            const xEnd = this._beatX(barsAreaLeft, barW, rowStartBeat, slot.beatPos + slot.durationBeats);
+            const holdBeats = holdLengthBeats(slot.durationBeats);
+            const xEnd = this._beatX(barsAreaLeft, barW, rowStartBeat, slot.beatPos + holdBeats);
             const note = notesById.get(slot.noteIds[0]);
             const isActiveBeat =
               isPlaying &&
               currentBeat >= slot.beatPos - 0.035 &&
-              currentBeat < slot.beatPos + slot.durationBeats;
+              currentBeat < slot.beatPos + holdBeats;
             const color = this._noteColor(note, isActiveBeat);
             const heardBeat = Math.min(
-              slot.beatPos + slot.durationBeats,
+              slot.beatPos + holdBeats,
               Math.max(slot.beatPos, currentBeat)
             );
             const xHeard = this._beatX(barsAreaLeft, barW, rowStartBeat, heardBeat);

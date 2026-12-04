@@ -8,22 +8,20 @@
   const PERFECT_MS = 60;
   const GOOD_MS = 130;
   const AUTO_MISS_MS = 140;
-  // Extra slack so a long note finishes just before the next note's hit window opens.
-  const HOLD_WINDOW_SLACK_MS = 25;
 
   /**
-   * Beat at which a held long note has been sustained long enough to score.
-   * A tap (well under half a beat) never reaches this point. The threshold also
-   * sits just before the next note's early window, so the player can let go and
-   * strike the following note without the sustain swallowing that hit.
+   * How long a long note must be held, in beats.
+   * Short enough that the finger is up well before the next note (a half note
+   * is 2 beats; holding ~1.1 leaves a clear gap so the tail and the next hit
+   * do not overlap). Still long enough that a quick tap does not score.
    */
-  function holdCompleteBeat(note, bpm) {
-    const msPerBeat = 60000 / bpm;
-    const earlyBeats = (GOOD_MS + HOLD_WINDOW_SLACK_MS) / msPerBeat;
-    const endBeat = note.beatPos + note.durationBeats;
-    const justBeforeNext = endBeat - earlyBeats;
-    const earliest = note.beatPos + Math.max(0.55, note.durationBeats * 0.62);
-    return Math.max(earliest, Math.min(justBeforeNext, endBeat - 0.02));
+  function holdLengthBeats(durationBeats) {
+    const beats = Number(durationBeats) || 2;
+    return Math.min(beats - 0.7, Math.max(0.9, beats * 0.55));
+  }
+
+  function holdCompleteBeat(note) {
+    return note.beatPos + holdLengthBeats(note.durationBeats);
   }
 
   class BeatClock {
@@ -265,7 +263,7 @@
         (s) =>
           s.symbol === 'h' &&
           tapBeat >= s.beatPos + 0.35 &&
-          tapBeat < s.beatPos + s.durationBeats
+          tapBeat < s.beatPos + holdLengthBeats(s.durationBeats)
       );
 
       let deltaMs = 0;
@@ -381,6 +379,7 @@
     PERFECT_MS,
     GOOD_MS,
     AUTO_MISS_MS,
+    holdLengthBeats,
     holdCompleteBeat,
     BeatClock,
     RhythmJudge,

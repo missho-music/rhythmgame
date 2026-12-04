@@ -111,7 +111,7 @@
     roundHint.textContent =
       round === 'animation'
         ? '動畫關：跟住滾動音符打，先記熟呢段節奏。'
-        : '樂譜關：今次只看五線譜。長音要按住，行完先計分。';
+        : '樂譜關：今次只看五線譜。長音按住條線，完咗就放手。';
     if (!gameView.classList.contains('hidden')) {
       resizeCanvases();
     }
@@ -415,7 +415,7 @@
       ? '動畫關完成！下一步係樂譜關：同一段節奏，今次只看五線譜。關卡星星以樂譜關計。'
       : '樂譜關完成！你而家可以只靠五線譜打節奏。再挑戰一次，試下打破自己嘅最高分！';
     if (summary.holdMissCount > 0) {
-      coach = '小貼士：長音要按住鼓面，直到條線行完。放開太早唔計分！';
+      coach = '小貼士：長音按住條粉紅線。線完就放手，唔好按到下一粒音！';
     } else if (!isBridge && summary.accuracy >= 92 && summary.extraTapCount <= 1) {
       coach = '視譜成功！你可以挑戰下一關，或者調快速度試下極限！';
     } else if (summary.extraTapCount >= 3) {

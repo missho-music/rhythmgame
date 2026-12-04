@@ -82,11 +82,13 @@ test('half notes miss when released early and still allow the next hit', () => {
   const judge = new RhythmJudge(compiledHalf);
   const half = compiledHalf.notes[0];
   assert.equal(half.kind, 'half');
+  const { holdLengthBeats } = require('../src/rhythmEngine.js');
   const completeAt = holdCompleteBeat(half, bpm);
-  assert.ok(completeAt > half.beatPos + 0.8, 'players must hold most of the long note');
-  assert.ok(completeAt < half.beatPos + half.durationBeats, 'hold resolves before the note ends');
-  const nextEarly = 2 - 130 / (60000 / bpm);
-  assert.ok(completeAt < nextEarly, 'the sustain ends before the next note can be struck');
+  const tail = holdLengthBeats(half.durationBeats);
+  assert.ok(completeAt > half.beatPos + 0.8, 'a quick tap is not enough');
+  assert.ok(tail <= 1.3, 'the hold tail stays short so it does not cover the next note');
+  assert.equal(completeAt, half.beatPos + tail);
+  assert.ok(half.beatPos + half.durationBeats - completeAt >= 0.7, 'there is a gap before the next note');
 
   assert.equal(judge.registerTap(0, bpm).type, 'holding');
   const early = judge.registerRelease(0.2, bpm);
