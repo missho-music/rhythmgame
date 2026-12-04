@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>太鼓節奏實驗室 — 數拍與節奏訓練遊戲</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 關卡選擇畫面 -->
+    <section id="menu-view" class="menu-view">
+      <header class="menu-header">
+        <div class="brand-badge">🥁 太鼓節奏實驗室</div>
+        <h1>一齊打鼓學數拍，挑戰不同節奏型態！</h1>
+        <p class="menu-subtitle">
+          配合「動態樂譜」同「滾動太鼓軌道」，在 <strong>4/4 拍</strong> 中敲出準確節奏，由基礎逐步挑戰 16 個關卡！
+        </p>
+
+        <div class="guide-strip">
+          <div class="guide-pill">
+            <span class="dot dot-quarter"></span>
+            <span><strong>紅色圓點</strong> = 四分音符 (<code>1 2 3 4</code>)</span>
+          </div>
+          <div class="guide-pill">
+            <span class="dot dot-eighth"></span>
+            <span><strong>金色雙拍</strong> = 八分音符 (<code>1 &amp; 2 &amp;</code>)</span>
+          </div>
+          <div class="guide-pill">
+            <span class="dot dot-half"></span>
+            <span><strong>粉紅長拍</strong> = 二分音符 (<code>1 - 2</code> 等一拍)</span>
+          </div>
+          <div class="guide-pill">
+            <span class="dot dot-rest"></span>
+            <span><strong>虛線空位</strong> = 休止符 (忍住唔好敲！)</span>
+          </div>
+          <div class="guide-pill">
+            <span class="key-chip">F</span><span class="key-chip">J</span>
+            <span>電腦用 F / J 輪流按，iPad 直接輕觸左右鼓面</span>
+          </div>
+        </div>
+      </header>
+
+      <main id="lesson-grid" class="lesson-grid" aria-label="節奏練習關卡"></main>
+    </section>
+
+    <!-- 遊戲畫面 -->
+    <section id="game-view" class="game-view hidden" aria-hidden="true">
+      <header class="top-bar">
+        <div class="top-left">
+          <button id="back-btn" class="btn btn-ghost" type="button">← 返回關卡</button>
+          <div class="lesson-heading">
+            <span id="game-lesson-badge" class="lesson-pill">第 1 關</span>
+            <div>
+              <h2 id="game-lesson-title">穩定節拍</h2>
+              <p id="game-lesson-tip" class="lesson-tip">雙手輪流按 F 和 J！</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="top-stats">
+          <div class="stat-box">
+            <span class="stat-label">分數</span>
+            <strong id="hud-score">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">準確度</span>
+            <strong id="hud-accuracy">100%</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">連擊</span>
+            <strong id="hud-combo">0</strong>
+          </div>
+        </div>
+      </header>
+
+      <div class="controls-bar">
+        <div class="controls-left">
+          <button id="play-btn" class="btn btn-primary" type="button">▶ 開始</button>
+          <button id="restart-btn" class="btn btn-secondary" type="button">↺ 重新開始</button>
+        </div>
+
+        <div class="tempo-control">
+          <label for="tempo-slider">
+            速度：<strong id="tempo-value">76 BPM</strong>
+            <span id="tempo-pct" class="tempo-pct">(100%)</span>
+          </label>
+          <input id="tempo-slider" type="range" min="50" max="145" step="2" value="76" />
+          <button id="tempo-reset-btn" class="btn-mini" type="button" title="重設為關卡預設速度">重設</button>
+        </div>
+
+        <div class="view-mode-group" role="group" aria-label="畫面顯示模式">
+          <span class="view-mode-label">顯示：</span>
+          <button class="view-mode-btn active" type="button" data-mode="both">雙畫面同步</button>
+          <button class="view-mode-btn" type="button" data-mode="track">只看滾動軌道</button>
+          <button class="view-mode-btn" type="button" data-mode="score">只看五線樂譜</button>
+        </div>
+
+        <div class="toggle-group">
+          <button id="toggle-metronome" class="toggle-btn active" type="button" aria-pressed="true">
+            節拍器：開
+          </button>
+          <button id="toggle-subtick" class="toggle-btn" type="button" aria-pressed="false">
+            &amp; 細拍提示：關
+          </button>
+          <button id="toggle-counts" class="toggle-btn active" type="button" aria-pressed="true">
+            數拍數字：開
+          </button>
+          <button id="toggle-backing" class="toggle-btn active" type="button" aria-pressed="true">
+            背景音樂：開
+          </button>
+        </div>
+      </div>
+
+      <div id="stage-stack" class="stage-stack mode-both">
+        <div id="stage-wrap" class="stage-canvas-wrap">
+          <canvas id="stage-canvas"></canvas>
+        </div>
+
+        <div id="notation-wrap" class="notation-canvas-wrap">
+          <canvas id="notation-canvas"></canvas>
+        </div>
+      </div>
+
+      <footer class="drum-zone">
+        <div class="drum-container" role="group" aria-label="太鼓敲擊區">
+          <button id="pad-left" class="drum-pad drum-pad-left" type="button">
+            <span class="pad-key">F</span>
+            <span class="pad-label">左手</span>
+          </button>
+          <div class="drum-center-divider"></div>
+          <button id="pad-right" class="drum-pad drum-pad-right" type="button">
+            <span class="pad-key">J</span>
+            <span class="pad-label">右手</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- 結算視窗 -->
+    <div id="results-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="results-title">
+      <div class="modal-card">
+        <div class="results-header">
+          <div id="results-stars" class="results-stars">★ ★ ★</div>
+          <h2 id="results-title">練習完成！</h2>
+          <p id="results-subtitle" class="results-subtitle">第 1 關：穩定節拍</p>
+        </div>
+
+        <div class="results-hero">
+          <div id="results-rank" class="rank-badge">S</div>
+          <div class="hero-metrics">
+            <div><span>準確度</span><strong id="res-accuracy">96%</strong></div>
+            <div><span>總分</span><strong id="res-score">1,240</strong></div>
+            <div><span>最高連擊</span><strong id="res-combo">32</strong></div>
+          </div>
+        </div>
+
+        <div class="results-breakdown">
+          <div class="bd-item bd-perfect"><span>完美</span><strong id="res-perfect">0</strong></div>
+          <div class="bd-item bd-good"><span>不錯</span><strong id="res-good">0</strong></div>
+          <div class="bd-item bd-miss"><span>漏拍</span><strong id="res-miss">0</strong></div>
+          <div class="bd-item bd-extra"><span>多敲 / 休止</span><strong id="res-extra">0</strong></div>
+        </div>
+
+        <p id="results-coach" class="coach-tip"></p>
+
+        <div class="results-actions">
+          <button id="res-replay-btn" class="btn btn-secondary" type="button">↺ 再玩一次</button>
+          <button id="res-next-btn" class="btn btn-primary" type="button">下一關 →</button>
+          <button id="res-menu-btn" class="btn btn-ghost-dark" type="button">所有關卡</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="./src/lessons.js"></script>
+  <script defer src="./src/rhythmEngine.js"></script>
+  <script defer src="./src/audio.js"></script>
+  <script defer src="./src/notationRenderer.js"></script>
+  <script defer src="./src/stageRenderer.js"></script>
+  <script defer src="./src/app.js"></script>
+</body>
+</html>
