@@ -7,10 +7,18 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   /**
    * Each bar in 4/4 time has symbols whose beat durations sum to 4:
-   * - 'q'  : quarter note (1 beat, 1 hit)
-   * - 'r'  : quarter rest (1 beat, 0 hits)
-   * - 'ee' : pair of beamed eighth notes (1 beat, 2 hits: beat + '&')
-   * - 'h'  : half note (2 beats). The hit must be held until the note is almost over or it does not score.
+   * - 'q'    : quarter note (1 beat, 1 hit)
+   * - 'r'    : quarter rest (1 beat, 0 hits)
+   * - 'ee'   : pair of beamed eighth notes (1 beat, 2 hits: beat + '&')
+   * - 'h'    : half note (2 beats). The hit must be held or it does not score.
+   * - 'e'    : single eighth note (0.5 beat)
+   * - 'er'   : eighth rest (0.5 beat)
+   * - 'dq'   : dotted quarter note (1.5 beats, one hit)
+   * - 'ssss' : four sixteenths (1 beat, 4 hits)
+   * - 'ess'  : eighth + two sixteenths (1 beat)
+   * - 'sse'  : two sixteenths + eighth (1 beat)
+   * - 'des'  : dotted eighth + sixteenth (1 beat)
+   * - 'syn'  : syncopation eighth–quarter–eighth (2 beats, 3 hits)
    */
   const LESSONS = [
     {
@@ -393,7 +401,317 @@
         ['ee', 'ee', 'ee', 'q'],
       ],
     },
+    {
+      id: 'lesson-17',
+      number: 17,
+      chapter: 2,
+      title: '附點四分音符',
+      subtitle: '一拍半之後，立刻接一粒八分音符',
+      badge: '附點四分',
+      tip: '附點四分音符佔一拍半。數「1 - 2 &」，& 先敲下一粒！',
+      defaultBpm: 84,
+      minBpm: 56,
+      maxBpm: 120,
+      color: '#0f766e',
+      groove: 'jazz',
+      bars: [
+        ['dq', 'e', 'q', 'q'],
+        ['q', 'dq', 'e', 'q'],
+        ['dq', 'e', 'dq', 'e'],
+        ['q', 'q', 'dq', 'e'],
+        ['ee', 'dq', 'e', 'q'],
+        ['dq', 'e', 'ee', 'q'],
+        ['q', 'ee', 'dq', 'e'],
+        ['dq', 'e', 'q', 'ee'],
+      ],
+    },
+    {
+      id: 'lesson-18',
+      number: 18,
+      chapter: 2,
+      title: '十六分音符爆發',
+      subtitle: '一拍裡面平均敲四下',
+      badge: '十六分音符',
+      tip: '一拍四下，口訣「1 e & a」。手腕放鬆，唔好越打越快！',
+      defaultBpm: 76,
+      minBpm: 52,
+      maxBpm: 112,
+      color: '#0369a1',
+      groove: 'funk',
+      bars: [
+        ['ssss', 'q', 'q', 'q'],
+        ['q', 'ssss', 'q', 'q'],
+        ['ssss', 'ssss', 'q', 'q'],
+        ['q', 'q', 'ssss', 'q'],
+        ['ee', 'ssss', 'q', 'q'],
+        ['ssss', 'ee', 'ssss', 'q'],
+        ['q', 'ssss', 'ee', 'q'],
+        ['ssss', 'q', 'ssss', 'q'],
+      ],
+    },
+    {
+      id: 'lesson-19',
+      number: 19,
+      chapter: 2,
+      title: '八分搭十六分',
+      subtitle: '一拍裡面長短拍混在一起',
+      badge: '混合分拍',
+      tip: '「大 小小」同「小小 大」要分得清。先慢速數，再加速！',
+      defaultBpm: 80,
+      minBpm: 52,
+      maxBpm: 116,
+      color: '#6d28d9',
+      groove: 'drumline',
+      bars: [
+        ['ess', 'q', 'sse', 'q'],
+        ['sse', 'ess', 'q', 'q'],
+        ['q', 'ess', 'q', 'sse'],
+        ['ess', 'ess', 'ee', 'q'],
+        ['sse', 'q', 'ess', 'ee'],
+        ['ee', 'sse', 'ess', 'q'],
+        ['ess', 'ee', 'sse', 'q'],
+        ['sse', 'ess', 'sse', 'q'],
+      ],
+    },
+    {
+      id: 'lesson-20',
+      number: 20,
+      chapter: 2,
+      title: '附點八分音符',
+      subtitle: '長少少嘅八分，尾音係十六分',
+      badge: '附點八分',
+      tip: '附點八分係三個十六分咁長，最後先補一粒短音。唔好敲成兩個八分！',
+      defaultBpm: 80,
+      minBpm: 52,
+      maxBpm: 116,
+      color: '#c2410c',
+      groove: 'latin',
+      bars: [
+        ['des', 'q', 'des', 'q'],
+        ['q', 'des', 'ee', 'q'],
+        ['des', 'des', 'q', 'q'],
+        ['ee', 'des', 'q', 'des'],
+        ['des', 'q', 'q', 'ee'],
+        ['q', 'q', 'des', 'des'],
+        ['des', 'ee', 'des', 'q'],
+        ['ee', 'des', 'des', 'q'],
+      ],
+    },
+    {
+      id: 'lesson-21',
+      number: 21,
+      chapter: 2,
+      title: '八分休止符',
+      subtitle: '半拍靜音，之後先出手',
+      badge: '半拍休止',
+      tip: '八分休止符只停半拍。心裡面數「1」，到手先敲 & ！',
+      defaultBpm: 84,
+      minBpm: 56,
+      maxBpm: 120,
+      color: '#be123c',
+      groove: 'reggae',
+      bars: [
+        ['er', 'e', 'q', 'q', 'q'],
+        ['e', 'er', 'q', 'er', 'e', 'q'],
+        ['er', 'e', 'er', 'e', 'q', 'q'],
+        ['q', 'er', 'e', 'ee', 'q'],
+        ['er', 'e', 'ee', 'er', 'e', 'q'],
+        ['ee', 'er', 'e', 'q', 'q'],
+        ['q', 'q', 'er', 'e', 'er', 'e'],
+        ['er', 'e', 'q', 'er', 'e', 'q'],
+      ],
+    },
+    {
+      id: 'lesson-22',
+      number: 22,
+      chapter: 2,
+      title: '切分音',
+      subtitle: '重音唔喺正拍，而係卡喺中間',
+      badge: '切分節奏',
+      tip: '切分音係「敲、按長少少、再敲」。中間嗰下喺 &，唔好等返正拍！',
+      defaultBpm: 86,
+      minBpm: 56,
+      maxBpm: 122,
+      color: '#7c3aed',
+      groove: 'funk',
+      bars: [
+        ['syn', 'q', 'q'],
+        ['q', 'syn', 'q'],
+        ['syn', 'syn'],
+        ['ee', 'syn', 'q'],
+        ['syn', 'ee', 'q'],
+        ['q', 'q', 'syn'],
+        ['syn', 'q', 'ee'],
+        ['ee', 'q', 'syn'],
+      ],
+    },
+    {
+      id: 'lesson-23',
+      number: 23,
+      chapter: 2,
+      title: '十六分混合帶',
+      subtitle: '四種十六分節奏輪住嚟',
+      badge: '分拍綜合',
+      tip: '眼睛要預先睇下一拍係四連音、附點定係混合。一猶豫就會慢！',
+      defaultBpm: 88,
+      minBpm: 56,
+      maxBpm: 124,
+      color: '#0e7490',
+      groove: 'edm',
+      bars: [
+        ['ssss', 'ess', 'des', 'q'],
+        ['sse', 'ssss', 'q', 'ee'],
+        ['des', 'ess', 'sse', 'q'],
+        ['ssss', 'des', 'ee', 'q'],
+        ['ess', 'ssss', 'des', 'q'],
+        ['sse', 'des', 'ess', 'ee'],
+        ['q', 'ssss', 'ess', 'sse'],
+        ['des', 'ssss', 'sse', 'q'],
+      ],
+    },
+    {
+      id: 'lesson-24',
+      number: 24,
+      chapter: 2,
+      title: '中三節奏總試',
+      subtitle: '12 小節：附點、十六分、切分同長音',
+      badge: '進階魔王',
+      tip: '呢關用晒第二章嘅節奏。長音仍然要按住條線，十六分就快而平均！',
+      defaultBpm: 92,
+      minBpm: 60,
+      maxBpm: 128,
+      color: '#9f1239',
+      groove: 'rock',
+      bars: [
+        ['dq', 'e', 'ssss', 'q'],
+        ['syn', 'ee', 'q'],
+        ['des', 'ess', 'er', 'e', 'q'],
+        ['h', 'ssss', 'q'],
+        ['sse', 'des', 'syn'],
+        ['er', 'e', 'ee', 'ssss', 'q'],
+        ['dq', 'e', 'des', 'q'],
+        ['syn', 'ess', 'q'],
+        ['ssss', 'er', 'e', 'ee', 'q'],
+        ['h', 'des', 'q'],
+        ['sse', 'q', 'syn'],
+        ['des', 'ssss', 'dq', 'e'],
+      ],
+    },
   ];
+
+  /** Spoken count for a position inside the bar: 1, e, &, a. */
+  function beatLabel(beatInBar) {
+    const whole = Math.floor(beatInBar + 1e-6);
+    const frac = Math.round((beatInBar - whole) * 4) / 4;
+    if (frac === 0) return String(whole + 1);
+    if (frac === 0.25) return 'e';
+    if (frac === 0.5) return '&';
+    return 'a';
+  }
+
+  function pushHit(ctx, offset, duration, kind, extra) {
+    const id = ctx.nextId();
+    const beatInBar = ctx.beatInBar + offset;
+    ctx.notes.push({
+      id,
+      barIdx: ctx.barIdx,
+      beatInBar,
+      beatPos: ctx.beatPos + offset,
+      durationBeats: duration,
+      subdivision: offset,
+      kind,
+      countLabel: beatLabel(beatInBar),
+      status: 'pending',
+      deltaMs: null,
+      ...(extra || {}),
+    });
+    return id;
+  }
+
+  function pushSlot(ctx, symbol, duration, noteIds) {
+    const labels = noteIds.map((id) => ctx.notes.find((n) => n.id === id).countLabel);
+    ctx.slots.push({
+      barIdx: ctx.barIdx,
+      beatInBar: ctx.beatInBar,
+      beatPos: ctx.beatPos,
+      durationBeats: duration,
+      symbol,
+      countLabels: labels,
+      noteIds,
+    });
+  }
+
+  /**
+   * Advanced symbols used by chapter 2. Returns the beat length consumed.
+   * Dotted and syncopated notes are taps (optional visual tail), not holds.
+   */
+  function expandSymbol(symbol, ctx) {
+    const add = (offset, duration, kind, extra) => pushHit(ctx, offset, duration, kind, extra);
+
+    if (symbol === 'e') {
+      const id = add(0, 0.5, 'eighth-on');
+      pushSlot(ctx, symbol, 0.5, [id]);
+      return 0.5;
+    }
+    if (symbol === 'er') {
+      ctx.slots.push({
+        barIdx: ctx.barIdx,
+        beatInBar: ctx.beatInBar,
+        beatPos: ctx.beatPos,
+        durationBeats: 0.5,
+        symbol,
+        countLabels: ['休'],
+        noteIds: [],
+      });
+      return 0.5;
+    }
+    if (symbol === 'dq') {
+      const id = add(0, 1.5, 'dotted-quarter', { tailBeats: 0.85 });
+      pushSlot(ctx, symbol, 1.5, [id]);
+      return 1.5;
+    }
+    if (symbol === 'ssss') {
+      const ids = [0, 0.25, 0.5, 0.75].map((offset) => add(offset, 0.25, 'sixteenth'));
+      pushSlot(ctx, symbol, 1, ids);
+      return 1;
+    }
+    if (symbol === 'ess') {
+      const ids = [
+        add(0, 0.5, 'eighth-on'),
+        add(0.5, 0.25, 'sixteenth'),
+        add(0.75, 0.25, 'sixteenth'),
+      ];
+      pushSlot(ctx, symbol, 1, ids);
+      return 1;
+    }
+    if (symbol === 'sse') {
+      const ids = [
+        add(0, 0.25, 'sixteenth'),
+        add(0.25, 0.25, 'sixteenth'),
+        add(0.5, 0.5, 'eighth-on'),
+      ];
+      pushSlot(ctx, symbol, 1, ids);
+      return 1;
+    }
+    if (symbol === 'des') {
+      const ids = [
+        add(0, 0.75, 'dotted-eighth', { tailBeats: 0.4 }),
+        add(0.75, 0.25, 'sixteenth'),
+      ];
+      pushSlot(ctx, symbol, 1, ids);
+      return 1;
+    }
+    if (symbol === 'syn') {
+      const ids = [
+        add(0, 0.5, 'sync-eighth'),
+        add(0.5, 1, 'sync-quarter', { tailBeats: 0.55 }),
+        add(1.5, 0.5, 'sync-eighth'),
+      ];
+      pushSlot(ctx, symbol, 2, ids);
+      return 2;
+    }
+    throw new Error(`Unknown rhythm symbol "${symbol}" in ${ctx.lesson.id}`);
+  }
 
   /**
    * Expand a lesson's bars into flat beat slots (for notation) and hit notes (for timing/track).
@@ -510,11 +828,19 @@
           });
           beatInBar += 2;
         } else {
-          throw new Error(`Unknown rhythm symbol "${symbol}" in ${lesson.id}`);
+          beatInBar += expandSymbol(symbol, {
+            lesson,
+            barIdx,
+            beatInBar,
+            beatPos,
+            notes,
+            slots,
+            nextId: () => `n-${noteIndex++}`,
+          });
         }
       });
 
-      if (beatInBar !== 4) {
+      if (Math.abs(beatInBar - 4) > 0.001) {
         throw new Error(`Lesson ${lesson.id} bar ${barIdx + 1} sums to ${beatInBar} beats instead of 4`);
       }
     });
