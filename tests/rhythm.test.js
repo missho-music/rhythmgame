@@ -4,6 +4,23 @@ const assert = require('node:assert/strict');
 const { LESSONS, compileLesson } = require('../src/lessons.js');
 const { BeatClock, RhythmJudge } = require('../src/rhythmEngine.js');
 
+test('every lesson has its own backing groove, different from the lesson beside it', () => {
+  require('../src/audio.js');
+  const { byLesson, labels, recipes } = globalThis.TaikoGrooves;
+  const grooves = [];
+  for (const lesson of LESSONS) {
+    const groove = lesson.groove;
+    assert.equal(byLesson[lesson.id], groove, `${lesson.id} sound and label should match`);
+    assert.ok(recipes[groove], `${groove} needs a recipe`);
+    assert.ok(labels[groove], `${groove} needs a Cantonese label`);
+    if (grooves.length) {
+      assert.notEqual(groove, grooves[grooves.length - 1], `${lesson.id} should not repeat the previous groove`);
+    }
+    grooves.push(groove);
+  }
+  assert.equal(new Set(grooves).size, LESSONS.length);
+});
+
 test('all 24 built-in lessons compile with valid 4/4 bars and counts', () => {
   assert.equal(LESSONS.length, 24);
   assert.equal(LESSONS.filter((lesson) => (lesson.chapter || 1) === 1).length, 16);

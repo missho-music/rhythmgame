@@ -55,7 +55,7 @@
       minBpm: 50,
       maxBpm: 125,
       color: '#fb8500',
-      groove: 'bounce',
+      groove: 'bell',
       bars: [
         ['q', 'q', 'q', 'r'],
         ['q', 'q', 'r', 'q'],
@@ -78,7 +78,7 @@
       minBpm: 50,
       maxBpm: 125,
       color: '#f59e0b',
-      groove: 'mystery',
+      groove: 'noir',
       bars: [
         ['r', 'q', 'q', 'q'],
         ['q', 'r', 'q', 'r'],
@@ -147,7 +147,7 @@
       minBpm: 50,
       maxBpm: 125,
       color: '#06b6d4',
-      groove: 'arcade',
+      groove: 'chip',
       bars: [
         ['ee', 'ee', 'q', 'q'],
         ['q', 'q', 'ee', 'ee'],
@@ -170,7 +170,7 @@
       minBpm: 50,
       maxBpm: 125,
       color: '#3a86ff',
-      groove: 'funk',
+      groove: 'stop',
       bars: [
         ['ee', 'r', 'ee', 'r'],
         ['q', 'ee', 'r', 'q'],
@@ -193,7 +193,7 @@
       minBpm: 55,
       maxBpm: 130,
       color: '#6366f1',
-      groove: 'pop',
+      groove: 'reggae',
       bars: [
         ['q', 'ee', 'r', 'ee'],
         ['ee', 'q', 'q', 'r'],
@@ -216,7 +216,7 @@
       minBpm: 55,
       maxBpm: 135,
       color: '#8338ec',
-      groove: 'bounce',
+      groove: 'echo',
       bars: [
         ['q', 'ee', 'ee', 'r'],
         ['ee', 'q', 'q', 'r'],
@@ -239,7 +239,7 @@
       minBpm: 55,
       maxBpm: 135,
       color: '#a855f7',
-      groove: 'arcade',
+      groove: 'edm',
       bars: [
         ['ee', 'ee', 'ee', 'ee'],
         ['ee', 'ee', 'q', 'r'],
@@ -262,7 +262,7 @@
       minBpm: 55,
       maxBpm: 135,
       color: '#d946ef',
-      groove: 'funk',
+      groove: 'latin',
       bars: [
         ['r', 'ee', 'r', 'ee'],
         ['ee', 'r', 'ee', 'q'],
@@ -285,7 +285,7 @@
       minBpm: 50,
       maxBpm: 125,
       color: '#ec4899',
-      groove: 'march',
+      groove: 'pad',
       bars: [
         ['h', 'q', 'q'],
         ['q', 'q', 'h'],
@@ -308,7 +308,7 @@
       minBpm: 55,
       maxBpm: 130,
       color: '#f43f5e',
-      groove: 'pop',
+      groove: 'orchestra',
       bars: [
         ['h', 'ee', 'ee'],
         ['ee', 'q', 'h'],
@@ -331,7 +331,7 @@
       minBpm: 55,
       maxBpm: 135,
       color: '#e11d48',
-      groove: 'arcade',
+      groove: 'rock',
       bars: [
         ['q', 'ee', 'q', 'ee'],
         ['ee', 'ee', 'q', 'r'],
@@ -358,7 +358,7 @@
       minBpm: 60,
       maxBpm: 140,
       color: '#dc2626',
-      groove: 'festival',
+      groove: 'dnb',
       bars: [
         ['ee', 'q', 'ee', 'ee'],
         ['r', 'ee', 'q', 'ee'],
@@ -385,7 +385,7 @@
       minBpm: 60,
       maxBpm: 145,
       color: '#b91c1c',
-      groove: 'festival',
+      groove: 'matsuri',
       bars: [
         ['ee', 'ee', 'q', 'ee'],
         ['r', 'ee', 'ee', 'q'],
@@ -437,7 +437,7 @@
       minBpm: 52,
       maxBpm: 112,
       color: '#0369a1',
-      groove: 'funk',
+      groove: 'shuffle',
       bars: [
         ['ssss', 'q', 'q', 'q'],
         ['q', 'ssss', 'q', 'q'],
@@ -485,7 +485,7 @@
       minBpm: 52,
       maxBpm: 116,
       color: '#c2410c',
-      groove: 'latin',
+      groove: 'bossa',
       bars: [
         ['des', 'q', 'des', 'q'],
         ['q', 'des', 'ee', 'q'],
@@ -509,7 +509,7 @@
       minBpm: 56,
       maxBpm: 120,
       color: '#be123c',
-      groove: 'reggae',
+      groove: 'dub',
       bars: [
         ['er', 'e', 'q', 'q', 'q'],
         ['e', 'er', 'q', 'er', 'e', 'q'],
@@ -533,7 +533,7 @@
       minBpm: 56,
       maxBpm: 122,
       color: '#7c3aed',
-      groove: 'funk',
+      groove: 'disco',
       bars: [
         ['syn', 'q', 'q'],
         ['q', 'syn', 'q'],
@@ -557,7 +557,7 @@
       minBpm: 56,
       maxBpm: 124,
       color: '#0e7490',
-      groove: 'edm',
+      groove: 'trance',
       bars: [
         ['ssss', 'ess', 'des', 'q'],
         ['sse', 'ssss', 'q', 'ee'],
@@ -581,7 +581,7 @@
       minBpm: 60,
       maxBpm: 128,
       color: '#9f1239',
-      groove: 'rock',
+      groove: 'finale',
       bars: [
         ['dq', 'e', 'ssss', 'q'],
         ['syn', 'ee', 'q'],

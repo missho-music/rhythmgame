@@ -255,25 +255,95 @@
     'lesson-4': 'funk',
     'lesson-5': 'pop',
     'lesson-6': 'chip',
-    'lesson-7': 'rock',
+    'lesson-7': 'stop',
     'lesson-8': 'reggae',
-    'lesson-9': 'march',
+    'lesson-9': 'echo',
     'lesson-10': 'edm',
     'lesson-11': 'latin',
     'lesson-12': 'pad',
-    'lesson-13': 'pad',
+    'lesson-13': 'orchestra',
     'lesson-14': 'rock',
-    'lesson-15': 'edm',
+    'lesson-15': 'dnb',
     'lesson-16': 'matsuri',
     'lesson-17': 'jazz',
-    'lesson-18': 'funk',
+    'lesson-18': 'shuffle',
     'lesson-19': 'drumline',
-    'lesson-20': 'latin',
-    'lesson-21': 'reggae',
-    'lesson-22': 'funk',
-    'lesson-23': 'edm',
-    'lesson-24': 'rock',
+    'lesson-20': 'bossa',
+    'lesson-21': 'dub',
+    'lesson-22': 'disco',
+    'lesson-23': 'trance',
+    'lesson-24': 'finale',
   };
+
+  const GROOVE_LABELS = {
+    march: '進行曲',
+    bell: '音樂盒',
+    noir: '黑夜',
+    funk: '放克',
+    pop: '流行',
+    chip: '街機',
+    stop: '停頓',
+    reggae: '雷鬼',
+    echo: '一問一答',
+    edm: '電子舞曲',
+    latin: '拉丁',
+    pad: '合唱',
+    orchestra: '管弦樂',
+    rock: '搖滾',
+    dnb: '碎拍',
+    matsuri: '祭典太鼓',
+    jazz: '爵士',
+    shuffle: '搖擺',
+    drumline: '鼓隊',
+    bossa: '巴薩諾瓦',
+    dub: '迴響低音',
+    disco: '迪斯科',
+    trance: '電音琶音',
+    finale: '祭典搖滾',
+  };
+
+  /**
+   * Each groove changes WHERE the bass and melody speak, not only a hat on top.
+   * Adjacent lessons use different ids so the backing actually changes.
+   */
+  const GROOVE_RECIPES = {
+    march: { bass: [0, 4], gate: 'all', dur: 0.18 },
+    bell: { bass: [], gate: 'all', dur: 0.34, oct: 12 },
+    noir: { bass: [0], gate: 'noir', dur: 0.28 },
+    funk: { bass: [0, 3, 6], gate: 'all', dur: 0.07 },
+    pop: { bass: [0, 4], gate: 'all', dur: 0.16 },
+    chip: { bass: [0, 4], gate: 'all', dur: 0.06, wave: 'square' },
+    stop: { bass: [0, 4], gate: 'down', dur: 0.1 },
+    reggae: { bass: [2, 6], gate: 'off', dur: 0.11 },
+    echo: { bass: [0, 4], gate: 'all', dur: 0.2, echo: 0.16 },
+    edm: { bass: [0, 2, 4, 6], gate: 'all', dur: 0.09, oct: 12 },
+    latin: { bass: [0, 6], gate: 'all', dur: 0.13 },
+    pad: { bass: [0, 4], gate: 'all', dur: 0.46, pad: true },
+    orchestra: { bass: [0, 4], gate: 'all', dur: 0.34, pad: true, padEvery: true },
+    rock: { bass: [0, 2, 4, 6], gate: 'all', dur: 0.1 },
+    dnb: { bass: [0, 5], gate: 'all', dur: 0.07 },
+    matsuri: { bass: [0, 4], gate: 'all', dur: 0.15 },
+    jazz: { bass: [], gate: 'jazz', dur: 0.18, walk: true },
+    shuffle: { bass: [0, 3, 4], gate: 'all', dur: 0.09 },
+    drumline: { bass: [], gate: 'none', dur: 0.08 },
+    bossa: { bass: [0, 6], gate: 'bossa', dur: 0.16 },
+    dub: { bass: [2, 6], gate: 'off', dur: 0.24, echo: 0.22, bassLong: true },
+    disco: { bass: [0, 2, 4, 6], gate: 'off', dur: 0.08, oct: 12 },
+    trance: { bass: [0, 2, 4, 6], gate: 'arp', dur: 0.1, oct: 12 },
+    finale: { bass: [0, 2, 4, 6], gate: 'all', dur: 0.13, pad: true },
+  };
+
+  const ARP = [0, 4, 7, 12, 7, 4, 0, 3];
+
+  function melodyAllowed(gate, halfInBar) {
+    if (gate === 'none') return false;
+    if (gate === 'off') return halfInBar % 2 === 1;
+    if (gate === 'down') return halfInBar === 0 || halfInBar === 4;
+    if (gate === 'noir') return halfInBar === 2 || halfInBar === 5 || halfInBar === 6;
+    if (gate === 'jazz') return halfInBar === 0 || halfInBar === 3 || halfInBar === 5;
+    if (gate === 'bossa') return halfInBar === 0 || halfInBar === 3 || halfInBar === 4 || halfInBar === 7;
+    return true;
+  }
 
   class TaikoAudioEngine {
     constructor() {
@@ -423,29 +493,21 @@
 
       const theme = LESSON_THEMES[lessonId] || LESSON_THEMES['lesson-1'];
       const groove = LESSON_GROOVES[lessonId] || 'march';
+      const recipe = GROOVE_RECIPES[groove] || GROOVE_RECIPES.march;
       const halfIdx = Math.round(beatPos * 2);
       const barIdx = Math.floor(beatPos / 4);
       const halfInBar = ((halfIdx % 8) + 8) % 8;
       const rootMidi = theme.roots[barIdx % theme.roots.length];
       const rootFreq = midiToFreq(rootMidi);
-      const bassHalves = groove === 'reggae'
-        ? [2, 6]
-        : groove === 'jazz' || groove === 'edm'
-          ? [0, 2, 4, 6]
-          : groove === 'noir'
-            ? [0]
-            : [0, 4];
 
-      // Bass pulse. March and pad stay on beats 1 and 3; other grooves move it.
-      if (bassHalves.includes(halfInBar)) {
+      if (recipe.bass.includes(halfInBar)) {
         const bass = ctx.createOscillator();
         const bGain = ctx.createGain();
-        bass.type = theme.bassWave || 'triangle';
-        const freq = halfInBar === 0 ? rootFreq : rootFreq * 1.498;
+        bass.type = recipe.wave === 'square' ? 'square' : (theme.bassWave || 'triangle');
+        const freq = halfInBar === 0 ? rootFreq : rootFreq * (groove === 'reggae' || groove === 'dub' ? 1.0 : 1.498);
         bass.frequency.setValueAtTime(freq, when);
-
-        const bassDur = theme.padHold ? 0.55 : 0.3;
-        const bassVol = theme.bassWave === 'square' || theme.bassWave === 'sawtooth' ? 0.06 : 0.15;
+        const bassDur = recipe.bassLong || recipe.pad ? 0.55 : 0.22;
+        const bassVol = bass.type === 'square' || bass.type === 'sawtooth' ? 0.05 : 0.13;
         bGain.gain.setValueAtTime(0.001, when);
         bGain.gain.linearRampToValueAtTime(bassVol, when + 0.015);
         bGain.gain.exponentialRampToValueAtTime(0.001, when + bassDur);
@@ -455,49 +517,34 @@
         bass.stop(when + bassDur + 0.03);
       }
 
-      // Warm sustained chord pad on beat 1 & 3 for half-note lessons
-      if (theme.padHold && (halfInBar === 0 || halfInBar === 4)) {
-        const chordOffsets = [12, 16, 19];
-        for (const off of chordOffsets) {
-          const pad = ctx.createOscillator();
-          const pGain = ctx.createGain();
-          pad.type = 'sine';
-          pad.frequency.setValueAtTime(midiToFreq(rootMidi + off), when);
-          pGain.gain.setValueAtTime(0.001, when);
-          pGain.gain.linearRampToValueAtTime(0.032, when + 0.06);
-          pGain.gain.exponentialRampToValueAtTime(0.001, when + 0.72);
-          pad.connect(pGain);
-          pGain.connect(this.masterGain);
-          pad.start(when);
-          pad.stop(when + 0.75);
+      if (recipe.walk && halfInBar % 2 === 0) {
+        const steps = [0, 4, 7, 2];
+        this._tone(ctx, when, midiToFreq(rootMidi + steps[halfInBar / 2]), 0.28, 'triangle', 0.09);
+      }
+
+      const padOn = recipe.pad && (recipe.padEvery ? halfInBar % 2 === 0 : halfInBar === 0 || halfInBar === 4);
+      if (padOn) {
+        for (const off of [12, 16, 19]) {
+          this._tone(ctx, when, midiToFreq(rootMidi + off), recipe.padEvery ? 0.34 : 0.7, 'sine', 0.028);
         }
       }
 
-      // Melodic voice (supports odd/even bar phrasing with altMelody)
       const useAlt = theme.altMelody && barIdx % 2 === 1;
       const pattern = useAlt ? theme.altMelody : theme.melody;
-      const offset = pattern[halfInBar];
-
-      if (offset !== null && offset !== undefined) {
-        const mOsc = ctx.createOscillator();
-        const mGain = ctx.createGain();
-        mOsc.type = theme.leadWave || 'sine';
-        mOsc.frequency.setValueAtTime(midiToFreq(rootMidi + offset), when);
-
-        const leadDur = theme.padHold && halfInBar === 0 ? 0.42 : 0.19;
-        mGain.gain.setValueAtTime(0.001, when);
-        mGain.gain.linearRampToValueAtTime(theme.leadGain || 0.085, when + 0.01);
-        mGain.gain.exponentialRampToValueAtTime(0.001, when + leadDur);
-        mOsc.connect(mGain);
-        mGain.connect(this.masterGain);
-        mOsc.start(when);
-        mOsc.stop(when + leadDur + 0.02);
+      const offset = recipe.gate === 'arp' ? ARP[halfInBar] : pattern[halfInBar];
+      if (melodyAllowed(recipe.gate, halfInBar) && offset !== null && offset !== undefined) {
+        const freq = midiToFreq(rootMidi + offset + (recipe.oct || 0));
+        const wave = recipe.wave || theme.leadWave || 'sine';
+        const gain = theme.leadGain || 0.085;
+        this._tone(ctx, when, freq, recipe.dur, wave, gain);
+        if (recipe.echo) {
+          this._tone(ctx, when + recipe.echo, freq, recipe.dur * 0.8, wave, gain * 0.45);
+        }
       }
 
       this._playGroove(ctx, when, halfInBar, groove, rootFreq);
 
-      // Optional crisp off-beat shaker, kept for grooves that don't bring their own hats
-      const grooveOwnsPerc = !['march', 'pad', 'bell', 'noir'].includes(groove);
+      const grooveOwnsPerc = !['march', 'bell', 'noir', 'pad', 'echo', 'orchestra'].includes(groove);
       if (theme.shaker && !grooveOwnsPerc && halfInBar % 2 === 1 && this.noiseBuffer) {
         const src = ctx.createBufferSource();
         src.buffer = this.noiseBuffer;
@@ -515,63 +562,124 @@
       }
     }
 
-    _playGroove(ctx, when, halfInBar, groove, rootFreq) {
-      const hat = (t, gain = 0.03, dur = 0.03) => {
-        if (!this.noiseBuffer) return;
-        const src = ctx.createBufferSource();
-        src.buffer = this.noiseBuffer;
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.setValueAtTime(6000, t);
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(gain, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        src.connect(hp);
-        hp.connect(g);
-        g.connect(this.masterGain);
-        src.start(t);
-        src.stop(t + dur + 0.01);
-      };
-      const tone = (t, freq, dur, type, vol) => {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, t);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(vol, t + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        osc.connect(g);
-        g.connect(this.masterGain);
-        osc.start(t);
-        osc.stop(t + dur + 0.02);
-      };
+    _tone(ctx, when, freq, dur, type, vol) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(40, freq), when);
+      g.gain.setValueAtTime(0.001, when);
+      g.gain.linearRampToValueAtTime(vol, when + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, when + Math.max(0.03, dur));
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(when);
+      osc.stop(when + dur + 0.02);
+    }
 
-      if (groove === 'funk') {
-        hat(when, halfInBar % 2 === 0 ? 0.028 : 0.018);
-        if (this._clock && this._clock.bpm) hat(when + 60 / this._clock.bpm / 4, 0.016, 0.02);
-        if (halfInBar === 2 || halfInBar === 6) hat(when, 0.05, 0.08);
-      } else if (groove === 'rock' || groove === 'pop') {
-        if (halfInBar === 2 || halfInBar === 6) hat(when, 0.05, 0.08);
+    _hat(ctx, when, gain = 0.03, dur = 0.03, freq = 6000) {
+      if (!this.noiseBuffer) return;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(freq, when);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gain, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + dur);
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(this.masterGain);
+      src.start(when);
+      src.stop(when + dur + 0.01);
+    }
+
+    _kick(ctx, when) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(148, when);
+      osc.frequency.exponentialRampToValueAtTime(46, when + 0.09);
+      g.gain.setValueAtTime(0.16, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + 0.14);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(when);
+      osc.stop(when + 0.16);
+    }
+
+    _playGroove(ctx, when, halfInBar, groove, rootFreq) {
+      const hat = (t, gain, dur, freq) => this._hat(ctx, t, gain, dur, freq);
+      const tone = (t, freq, dur, type, vol) => this._tone(ctx, t, freq, dur, type, vol);
+      const snare = (t) => {
+        hat(t, 0.055, 0.09, 1800);
+        tone(t, 190, 0.08, 'triangle', 0.05);
+      };
+      const kickBeats = groove === 'edm' || groove === 'disco' || groove === 'trance' || groove === 'finale';
+      if (kickBeats && halfInBar % 2 === 0) this._kick(ctx, when);
+      if (groove === 'dnb' && (halfInBar === 0 || halfInBar === 5)) this._kick(ctx, when);
+
+      if (groove === 'march' && (halfInBar === 2 || halfInBar === 6)) snare(when);
+      else if (groove === 'bell' && halfInBar % 2 === 0) tone(when, rootFreq * 4, 0.16, 'sine', 0.045);
+      else if (groove === 'noir' && halfInBar === 2) hat(when, 0.02, 0.12, 2500);
+      else if (groove === 'funk') {
+        hat(when, halfInBar % 2 === 0 ? 0.03 : 0.018);
+        if (this._clock && this._clock.bpm) hat(when + 60 / this._clock.bpm / 4, 0.016, 0.02, 7000);
+        if (halfInBar === 2 || halfInBar === 6) snare(when);
+      } else if (groove === 'pop') {
+        if (halfInBar === 2 || halfInBar === 6) snare(when);
         if (halfInBar % 2 === 1) hat(when, 0.022);
-      } else if (groove === 'reggae') {
-        if (halfInBar % 2 === 1) tone(when, rootFreq * 2, 0.09, 'triangle', 0.06);
-      } else if (groove === 'latin') {
-        if (halfInBar === 0 || halfInBar === 3 || halfInBar === 6) tone(when, 740, 0.06, 'square', 0.03);
-        if (halfInBar % 2 === 1) hat(when, 0.02);
-      } else if (groove === 'jazz') {
-        hat(when, halfInBar === 2 || halfInBar === 6 ? 0.04 : 0.02, 0.05);
-      } else if (groove === 'edm') {
-        if (halfInBar % 2 === 1) hat(when, 0.03);
-        if (halfInBar === 2 || halfInBar === 6) hat(when, 0.05, 0.08);
-      } else if (groove === 'drumline') {
-        tone(when, halfInBar % 2 === 0 ? 180 : 240, 0.05, 'triangle', 0.08);
-        if (halfInBar === 0) hat(when, 0.04, 0.04);
-      } else if (groove === 'matsuri') {
-        tone(when, halfInBar % 4 === 0 ? 98 : 146, 0.12, 'sine', halfInBar % 2 === 0 ? 0.12 : 0.05);
-      } else if (groove === 'bell') {
-        if (halfInBar % 2 === 0) tone(when, rootFreq * 4, 0.12, 'sine', 0.04);
       } else if (groove === 'chip') {
-        if (halfInBar % 2 === 1) tone(when, rootFreq * 3, 0.06, 'square', 0.025);
+        tone(when, rootFreq * (halfInBar % 2 === 0 ? 2 : 3), 0.05, 'square', 0.03);
+      } else if (groove === 'stop' && (halfInBar === 0 || halfInBar === 4)) {
+        tone(when, 320, 0.04, 'square', 0.04);
+      } else if (groove === 'reggae' && halfInBar % 2 === 1) {
+        tone(when, rootFreq * 2, 0.08, 'triangle', 0.05);
+        tone(when, rootFreq * 3, 0.08, 'triangle', 0.03);
+      } else if (groove === 'echo' && halfInBar % 2 === 1) hat(when, 0.02, 0.04, 5000);
+      else if (groove === 'edm') {
+        if (halfInBar % 2 === 1) hat(when, 0.032);
+        if (halfInBar === 2 || halfInBar === 6) snare(when);
+      } else if (groove === 'latin') {
+        if (halfInBar === 0 || halfInBar === 3 || halfInBar === 6) tone(when, 740, 0.06, 'square', 0.035);
+        if (halfInBar === 2 || halfInBar === 4 || halfInBar === 7) tone(when, 196, 0.07, 'sine', 0.06);
+      } else if (groove === 'orchestra' && (halfInBar === 0 || halfInBar === 4)) {
+        tone(when, 90, 0.2, 'sine', 0.08);
+      } else if (groove === 'rock') {
+        if (halfInBar === 2 || halfInBar === 6) snare(when);
+        if (halfInBar % 2 === 1) hat(when, 0.03, 0.08, 4000);
+      } else if (groove === 'dnb') {
+        hat(when, 0.02, 0.02, 7000);
+        if (halfInBar === 2 || halfInBar === 6) snare(when);
+      } else if (groove === 'matsuri') {
+        if (halfInBar === 0 || halfInBar === 4 || halfInBar === 1) tone(when, 98, 0.16, 'sine', 0.12);
+        else if (halfInBar === 2 || halfInBar === 6) tone(when, 168, 0.07, 'sine', 0.05);
+      } else if (groove === 'jazz') {
+        tone(when, halfInBar === 2 || halfInBar === 6 ? 980 : 720, 0.05, 'triangle', halfInBar === 2 || halfInBar === 6 ? 0.04 : 0.02);
+      } else if (groove === 'shuffle') {
+        const swing = this._clock && this._clock.bpm ? (60 / this._clock.bpm) * 0.18 : 0.08;
+        if (halfInBar % 2 === 1) hat(when + swing, 0.026, 0.03, 6500);
+        if (halfInBar === 2 || halfInBar === 6) snare(when);
+      } else if (groove === 'drumline') {
+        const pitches = [220, 330, 196, 262, 247, 294, 175, 330];
+        tone(when, pitches[halfInBar], halfInBar === 0 || halfInBar === 4 ? 0.09 : 0.05, 'triangle', halfInBar % 2 === 0 ? 0.09 : 0.05);
+      } else if (groove === 'bossa') {
+        if (halfInBar === 0 || halfInBar === 3 || halfInBar === 6 || halfInBar === 2 || halfInBar === 4) {
+          tone(when, 880, 0.04, 'sine', 0.03);
+        }
+        if (halfInBar % 2 === 1) hat(when, 0.016, 0.05, 5000);
+      } else if (groove === 'dub' && halfInBar === 2) {
+        tone(when, 240, 0.05, 'sine', 0.03);
+      } else if (groove === 'disco') {
+        if (halfInBar % 2 === 1) hat(when, 0.04, 0.05, 1200);
+      } else if (groove === 'trance' && halfInBar % 2 === 1) {
+        hat(when, 0.028, 0.04, 7000);
+      } else if (groove === 'finale') {
+        if (halfInBar % 2 === 0) {
+          const low = halfInBar % 4 === 0;
+          tone(when, low ? 98 : 156, low ? 0.14 : 0.07, 'sine', low ? 0.1 : 0.04);
+        }
+        if (halfInBar === 2 || halfInBar === 6) snare(when);
+        if (halfInBar % 2 === 1) hat(when, 0.024, 0.04, 5500);
       }
     }
 
@@ -655,4 +763,5 @@
   }
 
   root.TaikoAudioEngine = TaikoAudioEngine;
+  root.TaikoGrooves = { byLesson: LESSON_GROOVES, labels: GROOVE_LABELS, recipes: GROOVE_RECIPES };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

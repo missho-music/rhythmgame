@@ -23,7 +23,11 @@ body {
   padding: 0;
   min-height: 100%;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: radial-gradient(circle at top, #1f275a 0%, #0f132c 100%);
+  background:
+    radial-gradient(circle at 8% -10%, rgba(251, 191, 36, 0.22), transparent 32%),
+    radial-gradient(circle at 96% 0%, rgba(244, 114, 182, 0.18), transparent 28%),
+    radial-gradient(circle at 50% 120%, rgba(99, 102, 241, 0.28), transparent 42%),
+    radial-gradient(circle at top, #2a3474 0%, #0c1028 72%);
   color: var(--text-light);
 }
 
@@ -73,7 +77,16 @@ body {
   font-size: clamp(1.7rem, 3.2vw, 2.5rem);
   font-weight: 900;
   letter-spacing: -0.02em;
-  text-shadow: 0 0 28px rgba(251, 191, 36, 0.28);
+  color: #fff7d6;
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .menu-header h1 {
+    background: linear-gradient(100deg, #ffffff 8%, #fde68a 46%, #fda4af 82%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
 }
 
 .menu-subtitle {
@@ -220,7 +233,8 @@ body {
   display: flex;
   flex-direction: column;
   text-align: left;
-  padding: 18px;
+  padding: 18px 18px 18px 22px;
+  overflow: hidden;
   border-radius: var(--radius-lg);
   background: linear-gradient(160deg, rgba(36, 44, 96, 0.95), rgba(23, 29, 68, 0.98));
   border: 2px solid rgba(255, 255, 255, 0.1);
@@ -229,10 +243,22 @@ body {
   transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
+.lesson-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 5px;
+  border-radius: 0 6px 6px 0;
+  background: var(--card-accent, #fbbf24);
+  box-shadow: 0 0 12px var(--card-accent, #fbbf24);
+}
+
 .lesson-card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
   border-color: var(--card-accent, #fbbf24);
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--card-accent, #fbbf24);
 }
 
 .lesson-card:active {
@@ -296,6 +322,20 @@ body {
 .card-badge {
   font-weight: 700;
   color: #fde047;
+}
+
+.music-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fde68a;
+  font-weight: 800;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 /* ==================== GAMEPLAY VIEW ==================== */
@@ -362,10 +402,14 @@ body {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
-  padding: 4px 12px;
+  padding: 4px 12px 5px;
   text-align: center;
   min-width: 74px;
 }
+
+.stat-box:nth-child(1) { border-top: 3px solid #fbbf24; }
+.stat-box:nth-child(2) { border-top: 3px solid #2ec4b6; }
+.stat-box:nth-child(3) { border-top: 3px solid #f472b6; }
 
 .stat-label {
   display: block;
@@ -556,7 +600,7 @@ body {
   min-height: 168px;
   border-radius: var(--radius-lg);
   overflow: hidden;
-  border: 2px solid rgba(255, 255, 255, 0.14);
+  border: 2px solid rgba(251, 191, 36, 0.55);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
 }
 
@@ -606,8 +650,8 @@ body {
   height: clamp(92px, 15dvh, 132px);
   border-radius: 999px;
   padding: 8px;
-  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
-  box-shadow: 0 8px 0 #7f1d1d, 0 14px 26px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, #fb7185 0%, #e11d48 52%, #9f1239 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 8px 0 #7f1d1d, 0 14px 26px rgba(0, 0, 0, 0.45);
   border: 3px solid #ffffff;
   touch-action: none;
   user-select: none;
