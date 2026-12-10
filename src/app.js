@@ -167,10 +167,28 @@
     }
   }
 
-  function starHtml(stars) {
-    return [1, 2, 3]
-      .map((n) => (n <= stars ? '★' : '<span class="star-dim">★</span>'))
-      .join('');
+  function starSvg(on, dim) {
+    const fill = on ? '#f59e0b' : dim || 'rgba(255,255,255,0.22)';
+    return `<svg class="star-svg" viewBox="0 0 20 20" aria-hidden="true"><path fill="${fill}" d="M10 1.6l2.2 4.8 5.2.5-3.9 3.5 1.2 5.1L10 13.2 5.3 15.5l1.2-5.1L2.6 6.9l5.2-.5z"/></svg>`;
+  }
+
+  function starHtml(stars, dim) {
+    return [1, 2, 3].map((n) => starSvg(n <= stars, dim)).join('');
+  }
+
+  function drumMedallion(number) {
+    return `<span class="card-medallion" aria-hidden="true">
+      <svg viewBox="0 0 72 64">
+        <ellipse cx="36" cy="50" rx="26" ry="8" fill="#7f1d1d"/>
+        <path d="M12 28h48v16c0 6-10 10-24 10S12 50 12 44z" fill="#dc2626"/>
+        <path d="M18 32l4 16M54 32l-4 16" stroke="#fbbf24" stroke-width="2"/>
+        <ellipse cx="36" cy="26" rx="26" ry="12" fill="var(--card-accent, #fecaca)"/>
+        <ellipse cx="36" cy="26" rx="15" ry="6" fill="#fff7ed"/>
+        <circle cx="16" cy="36" r="2" fill="#fde68a"/>
+        <circle cx="56" cy="36" r="2" fill="#fde68a"/>
+      </svg>
+      <span class="medallion-num">${number}</span>
+    </span>`;
   }
 
   function indexNotes(notes) {
@@ -199,7 +217,18 @@
         const meta = CHAPTERS.find((item) => item.id === chapter) || CHAPTERS[0];
         const banner = document.createElement('div');
         banner.className = `chapter-banner chapter-${chapter}`;
-        banner.innerHTML = `<p class="chapter-kicker">${meta.kicker}</p><h2>${meta.title}</h2><p>${meta.blurb}</p>`;
+        banner.innerHTML = `
+          <div class="noren" aria-hidden="true">
+            <span class="noren-rod"></span>
+            <span class="noren-cloth"></span>
+            <span class="noren-cloth short"></span>
+            <span class="noren-cloth"></span>
+          </div>
+          <div class="chapter-copy">
+            <p class="chapter-kicker">${meta.kicker}</p>
+            <h2>${meta.title}</h2>
+            <p>${meta.blurb}</p>
+          </div>`;
         lessonGrid.appendChild(banner);
         lastChapter = chapter;
       }
@@ -212,17 +241,20 @@
       card.className = chapter === 2 ? 'lesson-card lesson-card-advanced' : 'lesson-card';
       card.style.setProperty('--card-accent', lesson.color);
       card.innerHTML = `
-        <div class="card-top">
-          <span class="card-number">第 ${lesson.number} 關</span>
-          <span class="card-stars" aria-label="樂譜關獲得 ${stats.scoreStars} / 3 粒星">${starHtml(stats.scoreStars)}</span>
-        </div>
-        <h3>${lesson.title}</h3>
-        <p>${lesson.subtitle}</p>
-        <div class="card-footer">
-          <span class="card-badge">${lesson.badge}</span>
-          <span class="music-chip">🎵 ${musicLabel(lesson)}</span>
-          <span class="mini-stars" aria-label="動畫關 ${stats.animStars} / 3 粒星">動畫 ${starHtml(stats.animStars)}</span>
-          <span>${stats.playedScore ? `樂譜 ${stats.scoreAccuracy}%` : `${lesson.defaultBpm} BPM`}</span>
+        ${drumMedallion(lesson.number)}
+        <div class="card-body">
+          <div class="card-top">
+            <span class="card-stars" aria-label="樂譜關獲得 ${stats.scoreStars} / 3 粒星">${starHtml(stats.scoreStars)}</span>
+            ${chapter === 2 ? '<span class="advanced-seal" aria-hidden="true">進</span>' : ''}
+          </div>
+          <h3>${lesson.title}</h3>
+          <p>${lesson.subtitle}</p>
+          <div class="card-footer">
+            <span class="card-badge">${lesson.badge}</span>
+            <span class="music-tag"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 13a2 2 0 1 1-2-2V3l8-1v8a2 2 0 1 1-2-2V5L6 6z" fill="currentColor"/></svg>${musicLabel(lesson)}</span>
+            <span class="mini-stars" aria-label="動畫關 ${stats.animStars} / 3 粒星">${starHtml(stats.animStars)}</span>
+            <span class="bpm-pill">${stats.playedScore ? `樂譜 ${stats.scoreAccuracy}%` : `${lesson.defaultBpm}`}</span>
+          </div>
         </div>
       `;
       card.addEventListener('click', () => openLesson(lesson));
@@ -245,8 +277,8 @@
     gameLessonBadge.style.background = lesson.color;
     gameLessonTitle.textContent = lesson.title;
     gameLessonTip.textContent = lesson.tip;
-    const musicStyle = document.getElementById('game-music-style');
-    if (musicStyle) musicStyle.textContent = `🎵 ${musicLabel(lesson)}`;
+    const musicName = document.getElementById('game-music-name');
+    if (musicName) musicName.textContent = musicLabel(lesson);
 
     resetExerciseState();
 
@@ -422,9 +454,7 @@
   function showResultsModal(summary, phase) {
     const isBridge = phase === 'bridge';
     resultsTitle.textContent = isBridge ? '動畫關完成！' : '樂譜關完成！';
-    resultsStars.textContent = [1, 2, 3]
-      .map((i) => (i <= summary.stars ? '★' : '☆'))
-      .join(' ');
+    resultsStars.innerHTML = starHtml(summary.stars, '#e2e8f0');
     resultsSubtitle.textContent = `第 ${currentLesson.number} 關：${currentLesson.title}（${bpm} BPM）`;
     resultsRank.textContent = summary.rank;
     resAccuracy.textContent = `${summary.accuracy}%`;
