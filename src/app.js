@@ -179,15 +179,31 @@
     return map;
   }
 
+  const CHAPTERS = [
+    { id: 1, kicker: '第一章', title: '基礎節奏', blurb: '由穩定拍開始：四分、八分、休止同二分音符。' },
+    { id: 2, kicker: '第二章', title: '中三進階', blurb: '附點音符、十六分音符同切分音，比基礎關快同密。' },
+  ];
+
   function renderMenu() {
     lessonGrid.innerHTML = '';
+    let lastChapter = 0;
     for (const lesson of LESSONS) {
+      const chapter = lesson.chapter || 1;
+      if (chapter !== lastChapter) {
+        const meta = CHAPTERS.find((item) => item.id === chapter) || CHAPTERS[0];
+        const banner = document.createElement('div');
+        banner.className = `chapter-banner chapter-${chapter}`;
+        banner.innerHTML = `<p class="chapter-kicker">${meta.kicker}</p><h2>${meta.title}</h2><p>${meta.blurb}</p>`;
+        lessonGrid.appendChild(banner);
+        lastChapter = chapter;
+      }
+
       const saved = progress[lesson.id];
       const stats = menuStats(saved);
 
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'lesson-card';
+      card.className = chapter === 2 ? 'lesson-card lesson-card-advanced' : 'lesson-card';
       card.style.setProperty('--card-accent', lesson.color);
       card.innerHTML = `
         <div class="card-top">

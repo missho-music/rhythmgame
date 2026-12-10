@@ -4,8 +4,10 @@ const assert = require('node:assert/strict');
 const { LESSONS, compileLesson } = require('../src/lessons.js');
 const { BeatClock, RhythmJudge } = require('../src/rhythmEngine.js');
 
-test('all 16 built-in lessons compile with valid 4/4 bars and counts', () => {
-  assert.equal(LESSONS.length, 16);
+test('all 24 built-in lessons compile with valid 4/4 bars and counts', () => {
+  assert.equal(LESSONS.length, 24);
+  assert.equal(LESSONS.filter((lesson) => (lesson.chapter || 1) === 1).length, 16);
+  assert.equal(LESSONS.filter((lesson) => lesson.chapter === 2).length, 8);
 
   for (const lesson of LESSONS) {
     const compiled = compileLesson(lesson);
@@ -21,8 +23,34 @@ test('all 16 built-in lessons compile with valid 4/4 bars and counts', () => {
       if (slot.symbol === 'h') {
         assert.equal(slot.durationBeats, 2);
       }
+      if (slot.symbol === 'ssss') {
+        assert.equal(slot.noteIds.length, 4);
+        const beat = Math.floor(slot.beatInBar) + 1;
+        assert.deepEqual(slot.countLabels, [String(beat), 'e', '&', 'a']);
+      }
+      if (slot.symbol === 'er') {
+        assert.equal(slot.noteIds.length, 0);
+        assert.deepEqual(slot.countLabels, ['休']);
+      }
+      if (slot.symbol === 'syn') {
+        assert.equal(slot.noteIds.length, 3);
+        assert.equal(slot.durationBeats, 2);
+      }
     }
   }
+
+  const dotted = compileLesson(LESSONS.find((lesson) => lesson.id === 'lesson-17'));
+  assert.equal(dotted.notes[0].kind, 'dotted-quarter');
+  assert.equal(dotted.notes[0].durationBeats, 1.5);
+  assert.equal(dotted.notes[0].tailBeats, 0.85);
+
+  const six = compileLesson(LESSONS.find((lesson) => lesson.id === 'lesson-18'));
+  const firstGroup = six.slots.find((slot) => slot.symbol === 'ssss');
+  assert.deepEqual(firstGroup.countLabels, ['1', 'e', '&', 'a']);
+
+  const sync = compileLesson(LESSONS.find((lesson) => lesson.id === 'lesson-22'));
+  assert.equal(sync.slots[0].symbol, 'syn');
+  assert.deepEqual(sync.notes.slice(0, 3).map((note) => note.kind), ['sync-eighth', 'sync-quarter', 'sync-eighth']);
 });
 
 test('BeatClock handles live BPM changes seamlessly without beat jumps', () => {
@@ -122,6 +150,23 @@ test('half notes miss when released early and still allow the next hit', () => {
   const second = paired.registerTap(2, bpm);
   assert.equal(second.type, 'holding');
   assert.equal(second.note.id, twoHalves.notes[1].id);
+});
+
+test('dotted quarters and syncopation score on a tap and are not holds', () => {
+  const dotted = compileLesson(LESSONS.find((lesson) => lesson.id === 'lesson-17'));
+  const judge = new RhythmJudge(dotted);
+  const tap = judge.registerTap(0, 84);
+  assert.equal(tap.type, 'perfect');
+  assert.equal(judge.notes[0].status, 'perfect');
+  assert.notEqual(judge.notes[0].kind, 'half');
+  assert.equal(judge.resolveSustains(1.2, 84), null);
+
+  const syncLesson = compileLesson(LESSONS.find((lesson) => lesson.id === 'lesson-22'));
+  const syncJudge = new RhythmJudge(syncLesson);
+  assert.equal(syncJudge.registerTap(0, 86).type, 'perfect');
+  assert.equal(syncJudge.registerTap(0.5, 86).type, 'perfect');
+  assert.equal(syncJudge.registerTap(1.5, 86).type, 'perfect');
+  assert.equal(syncJudge.missCount, 0);
 });
 
 test('RhythmJudge produces 3 stars and S rank on clean playthrough', () => {
@@ -243,9 +288,28 @@ test('NotationRenderer and StageRenderer render cleanly across all viewModes and
       }
     }
   }
+
+  const advanced = compileLesson(LESSONS[23]);
+  const advancedNotes = new Map(advanced.notes.map((note) => [note.id, note]));
+  notation.render({
+    compiledLesson: advanced,
+    notesById: advancedNotes,
+    currentBeat: 0.2,
+    showCounts: true,
+    isPlaying: true,
+  });
+  stage.render({
+    compiledLesson: advanced,
+    notes: advanced.notes,
+    currentBeat: 0.2,
+    combo: 4,
+    showCounts: true,
+    isPlaying: true,
+    viewMode: 'both',
+  });
 });
 
-test('NotationRenderer displays Bar 5 and Bar 9 simultaneously for full lookahead, and audio plays all 16 lessons', () => {
+test('NotationRenderer displays Bar 5 and Bar 9 simultaneously for full lookahead, and audio plays all 24 lessons', () => {
   const vm = require('node:vm');
   const fs = require('node:fs');
   const path = require('node:path');

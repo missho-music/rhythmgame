@@ -488,7 +488,7 @@
       ctx.stroke();
 
       // Pixels per beat (scales gracefully with screen width)
-      const pxPerBeat = Math.max(92, Math.min(148, (w - hitX) / 4.8));
+      const pxPerBeat = Math.max(100, Math.min(164, (w - hitX) / 4.35));
       const lookaheadBeats = (w - hitX + 60) / pxPerBeat;
       const pastBeats = (hitX + 60) / pxPerBeat;
 
@@ -539,16 +539,17 @@
 
       // Draw subtle rest cues on the track floor
       for (const slot of compiledLesson.slots) {
-        if (slot.symbol !== 'r') continue;
+        if (slot.symbol !== 'r' && slot.symbol !== 'er') continue;
         if (slot.beatPos < currentBeat - pastBeats || slot.beatPos > currentBeat + lookaheadBeats) continue;
         const rx = hitX + (slot.beatPos - currentBeat) * pxPerBeat;
+        const restR = slot.symbol === 'er' ? 12 : 17;
 
         ctx.save();
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.38)';
         ctx.setLineDash([4, 4]);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(rx, laneY, 17, 0, Math.PI * 2);
+        ctx.arc(rx, laneY, restR, 0, Math.PI * 2);
         ctx.stroke();
         ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
         ctx.font = '700 10px "PingFang HK", "Noto Sans TC", system-ui, -apple-system, sans-serif';
@@ -592,21 +593,25 @@
       ctx.stroke();
       ctx.restore();
 
-      // Draw connecting beam for visible eighth-note pairs on the track
+      // Draw connecting beams for grouped notes (eighths and sixteenths)
+      const noteById = new Map(notes.map((note) => [note.id, note]));
+      const beamedSymbols = new Set(['ee', 'ssss', 'ess', 'sse', 'des']);
       for (const slot of compiledLesson.slots) {
-        if (slot.symbol !== 'ee') continue;
-        if (slot.beatPos + 0.5 < currentBeat - pastBeats || slot.beatPos > currentBeat + lookaheadBeats) {
+        if (!beamedSymbols.has(slot.symbol) || slot.noteIds.length < 2) continue;
+        if (slot.beatPos + slot.durationBeats < currentBeat - pastBeats || slot.beatPos > currentBeat + lookaheadBeats) {
           continue;
         }
-        const x1 = hitX + (slot.beatPos - currentBeat) * pxPerBeat;
-        const x2 = hitX + (slot.beatPos + 0.5 - currentBeat) * pxPerBeat;
+        const group = slot.noteIds.map((id) => noteById.get(id)).filter(Boolean);
         ctx.save();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = slot.symbol === 'ee' ? 'rgba(251, 191, 36, 0.55)' : 'rgba(34, 211, 238, 0.55)';
+        ctx.lineWidth = slot.symbol === 'ssss' ? 4 : 5;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(x1, laneY);
-        ctx.lineTo(x2, laneY);
+        group.forEach((note, index) => {
+          const x = hitX + (note.beatPos - currentBeat) * pxPerBeat;
+          if (index === 0) ctx.moveTo(x, laneY);
+          else ctx.lineTo(x, laneY);
+        });
         ctx.stroke();
         ctx.restore();
       }
@@ -617,7 +622,10 @@
         if (note.beatPos + (note.durationBeats || 1) < currentBeat - pastBeats || note.beatPos > currentBeat + lookaheadBeats) {
           continue;
         }
-        const isEighth = note.kind === 'eighth-on' || note.kind === 'eighth-off';
+        const isEighth = note.kind === 'eighth-on' || note.kind === 'eighth-off' || note.kind === 'sync-eighth';
+        const isSixteenth = note.kind === 'sixteenth';
+        const isDotted = note.kind === 'dotted-quarter' || note.kind === 'dotted-eighth';
+        const isSync = note.kind === 'sync-eighth' || note.kind === 'sync-quarter';
         const isHalf = note.kind === 'half';
         const tailBeats = isHalf ? holdLengthBeats(note.durationBeats || 2) : 0;
         // Short notes pop on a hit. A long note's tail stops short of the next
@@ -628,11 +636,11 @@
         }
 
         const nx = hitX + (note.beatPos - currentBeat) * pxPerBeat;
-        const r = isEighth
-          ? Math.min(19, laneHeight * 0.19)
-          : isHalf
-            ? Math.min(24, laneHeight * 0.23)
-            : Math.min(22, laneHeight * 0.22);
+        // Sixteenths sit a quarter-beat apart, so their radius tracks the beat
+        // width and stays clear of the next (larger) note.
+        const fit = Math.min(1, pxPerBeat / 146);
+        const r = (isSixteenth ? 8 : isEighth ? 16 : isHalf ? 20 : 17) * fit;
+        const halo = isSixteenth ? 1.4 : 2.6;
 
         ctx.save();
         if (note.status === 'miss') {
@@ -665,12 +673,18 @@
             ctx.roundRect(nx, laneY - r * 0.68, Math.max(4, heldEndX - nx), r * 1.36, r * 0.68);
             ctx.fill();
           }
+        } else if (note.tailBeats) {
+          const tailEndX = nx + pxPerBeat * note.tailBeats;
+          ctx.fillStyle = isSync ? 'rgba(192, 132, 252, 0.35)' : 'rgba(251, 146, 60, 0.32)';
+          ctx.beginPath();
+          ctx.roundRect(nx, laneY - r * 0.4, Math.max(4, tailEndX - nx), r * 0.8, r * 0.4);
+          ctx.fill();
         }
 
         // Outer white ring
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(nx, laneY, r + 3, 0, Math.PI * 2);
+        ctx.arc(nx, laneY, r + halo, 0, Math.PI * 2);
         ctx.fill();
 
         // Colored Taiko head (Red=Quarter, Gold=Eighth, Pink=Half)
@@ -679,11 +693,17 @@
             ? '#64748b'
             : note.status === 'holding'
               ? '#db2777'
-              : isEighth
-                ? '#f59e0b'
-                : isHalf
-                  ? '#ec4899'
-                  : '#ef4444';
+              : isSixteenth
+                ? '#06b6d4'
+                : isSync
+                  ? '#a855f7'
+                  : isDotted
+                    ? '#f97316'
+                    : isEighth
+                      ? '#f59e0b'
+                      : isHalf
+                        ? '#ec4899'
+                        : '#ef4444';
         ctx.beginPath();
         ctx.arc(nx, laneY, r, 0, Math.PI * 2);
         ctx.fill();
@@ -696,7 +716,7 @@
 
         if (showCounts) {
           ctx.fillStyle = '#ffffff';
-          ctx.font = `900 ${isEighth ? 13 : isHalf ? 12 : 15}px "PingFang HK", "Noto Sans TC", system-ui, -apple-system, sans-serif`;
+          ctx.font = `900 ${isSixteenth ? 10 : isEighth ? 13 : isHalf ? 12 : 15}px "PingFang HK", "Noto Sans TC", system-ui, -apple-system, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(note.countLabel, nx, laneY + 1);

@@ -250,6 +250,21 @@
               this._drawCountLabel(ctx, x1, countY, slot.countLabels[0], active1, false, note1?.status, rowCount, beatW * 0.5);
               this._drawCountLabel(ctx, x2, countY, slot.countLabels[1], active2, false, note2?.status, rowCount, beatW * 0.5);
             }
+          } else {
+            this._drawAdvancedSlot(ctx, slot, {
+              notesById,
+              rowStartBeat,
+              barsAreaLeft,
+              barW,
+              beatW,
+              staffCenterY,
+              lineGap,
+              stemRatio,
+              countY,
+              showCounts,
+              rowCount,
+              onAttack,
+            });
           }
         }
 
@@ -446,6 +461,169 @@
       }
       const beamThick = Math.max(3.4, lineGap * 0.5);
       ctx.fillRect(sx1 - 1, beamY, sx2 - sx1 + 2, beamThick);
+      ctx.restore();
+    }
+
+    _drawAdvancedSlot(ctx, slot, o) {
+      const xAt = (beat) => this._beatX(o.barsAreaLeft, o.barW, o.rowStartBeat, beat);
+      const notes = slot.noteIds.map((id) => o.notesById.get(id)).filter(Boolean);
+      const narrow = o.beatW * 0.22;
+
+      if (slot.symbol === 'er') {
+        const x = xAt(slot.beatPos);
+        const active = o.onAttack(slot.beatPos, slot.beatPos + 0.4);
+        this._drawEighthRest(ctx, x, o.staffCenterY, o.lineGap, active ? '#4f46e5' : '#334155');
+        if (o.showCounts) {
+          this._drawCountLabel(ctx, x, o.countY, '休', active, true, null, o.rowCount, o.beatW * 0.45);
+        }
+        return;
+      }
+
+      if (slot.symbol === 'dq' || slot.symbol === 'e') {
+        const note = notes[0];
+        if (!note) return;
+        const x = xAt(note.beatPos);
+        const active = o.onAttack(note.beatPos, note.beatPos + Math.min(0.4, note.durationBeats));
+        const color = this._noteColor(note, active);
+        if (slot.symbol === 'dq') {
+          this._drawQuarterNote(ctx, x, o.staffCenterY, o.lineGap, o.stemRatio, color, note.status);
+          this._drawAugmentationDot(ctx, x + o.lineGap * 1.25, o.staffCenterY, o.lineGap, color);
+        } else {
+          this._drawFlaggedEighth(ctx, x, o.staffCenterY, o.lineGap, o.stemRatio, color, note.status);
+        }
+        if (o.showCounts) {
+          this._drawCountLabel(
+            ctx, x, o.countY, note.countLabel, active, false, note.status, o.rowCount,
+            slot.symbol === 'e' ? o.beatW * 0.45 : o.beatW
+          );
+        }
+        return;
+      }
+
+      if (slot.symbol === 'syn') {
+        notes.forEach((note) => {
+          const x = xAt(note.beatPos);
+          const active = o.onAttack(note.beatPos, note.beatPos + Math.min(0.45, note.durationBeats));
+          const color = this._noteColor(note, active);
+          if (note.kind === 'sync-quarter') {
+            this._drawQuarterNote(ctx, x, o.staffCenterY, o.lineGap, o.stemRatio, color, note.status);
+          } else {
+            this._drawFlaggedEighth(ctx, x, o.staffCenterY, o.lineGap, o.stemRatio, color, note.status);
+          }
+          if (o.showCounts) {
+            this._drawCountLabel(ctx, x, o.countY, note.countLabel, active, false, note.status, o.rowCount, o.beatW * 0.45);
+          }
+        });
+        return;
+      }
+
+      const heads = notes.map((note) => ({
+        x: xAt(note.beatPos),
+        color: this._noteColor(note, o.onAttack(note.beatPos, note.beatPos + Math.min(0.22, note.durationBeats + 0.02))),
+        status: note.status,
+        dotted: note.kind === 'dotted-eighth',
+        active: o.onAttack(note.beatPos, note.beatPos + Math.min(0.22, note.durationBeats + 0.02)),
+        label: note.countLabel,
+      }));
+      const secondary = [];
+      if (slot.symbol === 'ssss') {
+        for (let i = 0; i < heads.length - 1; i++) secondary.push(i);
+      } else if (slot.symbol === 'ess') {
+        secondary.push(1);
+      } else if (slot.symbol === 'sse') {
+        secondary.push(0);
+      } else if (slot.symbol === 'des') {
+        secondary.push(-1);
+      }
+      this._drawBeamedGroup(ctx, heads, o.staffCenterY, o.lineGap, o.stemRatio, secondary);
+      if (o.showCounts) {
+        heads.forEach((head) => {
+          this._drawCountLabel(ctx, head.x, o.countY, head.label, head.active, false, head.status, o.rowCount, narrow);
+        });
+      }
+    }
+
+    _drawAugmentationDot(ctx, x, centerY, lineGap, color) {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, centerY - lineGap * 0.12, Math.max(1.6, lineGap * 0.16), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawFlaggedEighth(ctx, x, centerY, lineGap, stemRatio, color, status) {
+      this._drawQuarterNote(ctx, x, centerY, lineGap, stemRatio, color, status);
+      const y0 = centerY - lineGap * stemRatio;
+      const sx = x + lineGap * 0.52;
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(sx, y0 + 1);
+      ctx.quadraticCurveTo(sx + lineGap * 0.95, y0 + lineGap * 0.55, sx + lineGap * 0.12, y0 + lineGap * 1.15);
+      ctx.quadraticCurveTo(sx + lineGap * 0.55, y0 + lineGap * 0.7, sx, y0 + lineGap * 0.42);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawEighthRest(ctx, x, centerY, lineGap, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = Math.max(1.5, lineGap * 0.2);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + lineGap * 0.12, centerY - lineGap * 1.05);
+      ctx.quadraticCurveTo(x - lineGap * 0.7, centerY - lineGap * 0.15, x + lineGap * 0.02, centerY + lineGap * 0.15);
+      ctx.quadraticCurveTo(x + lineGap * 0.5, centerY + lineGap * 0.5, x - lineGap * 0.12, centerY + lineGap * 1.1);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x + lineGap * 0.28, centerY - lineGap * 0.12, lineGap * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawBeamedGroup(ctx, heads, centerY, lineGap, stemRatio, secondaryIndexes) {
+      if (!heads.length) return;
+      const beamY = centerY - lineGap * stemRatio;
+      const thick = Math.max(2.4, lineGap * 0.36);
+      const gap = Math.max(1.4, lineGap * 0.18);
+      const stemX = (head) => head.x + lineGap * 0.52;
+
+      heads.forEach((head) => {
+        this._drawNoteHead(ctx, head.x, centerY, lineGap, head.color, head.status);
+        if (head.dotted) {
+          this._drawAugmentationDot(ctx, head.x + lineGap * 1.15, centerY, lineGap, head.color);
+        }
+      });
+
+      ctx.save();
+      ctx.lineWidth = Math.max(1.4, lineGap * 0.2);
+      heads.forEach((head) => {
+        ctx.strokeStyle = head.color;
+        ctx.beginPath();
+        ctx.moveTo(stemX(head), centerY - 1);
+        ctx.lineTo(stemX(head), beamY);
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = '#1e293b';
+      if (heads.length >= 2) {
+        ctx.fillRect(stemX(heads[0]) - 0.5, beamY, stemX(heads[heads.length - 1]) - stemX(heads[0]) + 1, thick);
+      }
+      if (secondaryIndexes.includes(-1)) {
+        const x = stemX(heads[heads.length - 1]);
+        ctx.fillRect(x - lineGap * 1.05, beamY + thick + gap, lineGap * 1.05, thick * 0.85);
+      }
+      secondaryIndexes.forEach((index) => {
+        if (index < 0 || index >= heads.length - 1) return;
+        ctx.fillRect(
+          stemX(heads[index]) - 0.5,
+          beamY + thick + gap,
+          stemX(heads[index + 1]) - stemX(heads[index]) + 1,
+          thick * 0.85
+        );
+      });
       ctx.restore();
     }
 
