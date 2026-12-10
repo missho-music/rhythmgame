@@ -179,6 +179,12 @@
     return map;
   }
 
+  const GROOVE_LABELS = (window.TaikoGrooves && window.TaikoGrooves.labels) || {};
+
+  function musicLabel(lesson) {
+    return GROOVE_LABELS[lesson.groove] || '伴奏';
+  }
+
   const CHAPTERS = [
     { id: 1, kicker: '第一章', title: '基礎節奏', blurb: '由穩定拍開始：四分、八分、休止同二分音符。' },
     { id: 2, kicker: '第二章', title: '中三進階', blurb: '附點音符、十六分音符同切分音，比基礎關快同密。' },
@@ -214,6 +220,7 @@
         <p>${lesson.subtitle}</p>
         <div class="card-footer">
           <span class="card-badge">${lesson.badge}</span>
+          <span class="music-chip">🎵 ${musicLabel(lesson)}</span>
           <span class="mini-stars" aria-label="動畫關 ${stats.animStars} / 3 粒星">動畫 ${starHtml(stats.animStars)}</span>
           <span>${stats.playedScore ? `樂譜 ${stats.scoreAccuracy}%` : `${lesson.defaultBpm} BPM`}</span>
         </div>
@@ -238,6 +245,8 @@
     gameLessonBadge.style.background = lesson.color;
     gameLessonTitle.textContent = lesson.title;
     gameLessonTip.textContent = lesson.tip;
+    const musicStyle = document.getElementById('game-music-style');
+    if (musicStyle) musicStyle.textContent = `🎵 ${musicLabel(lesson)}`;
 
     resetExerciseState();
 
